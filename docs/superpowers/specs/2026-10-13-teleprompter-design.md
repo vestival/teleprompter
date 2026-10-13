@@ -250,6 +250,19 @@ Absolute node path (Claude Desktop has no shell PATH). `npm run mcp-config` prin
 - **MCP tests**: `@modelcontextprotocol/sdk` `Client` + `StdioClientTransport` spawning `bin/mcp.js` with `TELEPROMPTER_PORT` pointed at the test daemon; `listTools` names match section 6; `callTool('mark_done')` changes the queue.
 - **UI logic**: `ui/commands.js` tested in node (ESM, no DOM). No browser automation; T11/T12 acceptance includes a manual checklist.
 
+## 12. Editing from Claude Cowork (added 2026-10-13)
+
+Victor changes priorities, status and scripts from Claude Cowork, not only from Claude Desktop chat, so nothing may require a human at the prompter UI. Cowork cannot be assumed to reach `127.0.0.1:8765` (it may run in a sandbox), so two channels, both first-class:
+
+1. **MCP (state: priority, done/skipped, notes, takes, open video).** Package the shim as a Desktop Extension (`.mcpb`, T18) so Claude Desktop and Cowork install it with one click and no `claude_desktop_config.json` editing; the config snippet of section 8 stays as fallback. The shim runs on the host, so it always reaches the daemon.
+2. **Files (script text).** Scripts are plain markdown in `scriptDirs` (today `Claude2/projects/SRA/content/video`), a folder Cowork already works in. The daemon watches `scriptDirs` and `state.json` (T17): a script saved by Cowork appears in the prompter within ~1 s (SSE `rescan` event, UI refreshes the open video only if its text changed and the prompter is paused), and a hand-edited valid `state.json` is picked up. Invalid JSON or `version != 1` is ignored, logged, and the in-memory state kept; the next save overwrites it.
+
+Rules:
+- Writes from any channel go through the same store/actions code path; there is no second writer.
+- Watcher reloads are debounced (300 ms) and must ignore the daemon's own `state.json` rename (compare mtime/size to the last write).
+- Never rescan or change `current` while the prompter is playing; queue the rescan and apply on pause.
+- `get_status` reports `{ watching: bool, lastRescanAt, lastExternalStateReloadAt }` so Cowork can confirm its edit landed.
+
 ## 11. Locked decisions (do not reopen)
 
 1. Node 22+ ESM plain JS, deps only `@modelcontextprotocol/sdk` + `zod`, tests `node --test`.
@@ -262,3 +275,4 @@ Absolute node path (Claude Desktop has no shell PATH). `npm run mcp-config` prin
 8. UI is one static HTML page, no framework, Spanish labels, dark theme.
 9. No GitHub Actions; tests run locally.
 10. `prototype/` stays until the UI milestone closes, then is deleted (T16).
+11. Editing channels for Cowork: MCP via a `.mcpb` Desktop Extension, plus file watchers on `scriptDirs` and `state.json` (section 12). No other writer, no network exposure beyond 127.0.0.1.

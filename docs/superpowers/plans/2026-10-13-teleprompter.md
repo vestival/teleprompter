@@ -12,6 +12,7 @@ Spec: `docs/superpowers/specs/2026-10-13-teleprompter-design.md` (sections cited
 - **M5** Prompter UI (T11, T12, T13)
 - **M6** Launch packaging (T14)
 - **M7** Voice + polish (T15, T16)
+- **M8** Claude Cowork editing (T17, T18)
 
 ---
 
@@ -321,3 +322,45 @@ Acceptance criteria:
 - `git grep -n prototype -- README.md docs` returns only the spec's locked decision 10 line.
 
 Files touched: `prototype/` (deleted), `README.md`, `docs/superpowers/specs/2026-10-13-teleprompter-design.md` (only if drift found).
+
+---
+
+### T17. File watchers: live rescan of scripts and external state edits
+Milestone: M8
+Depends on: T6
+
+Context: §12 channel 2. Cowork edits script `.md` files and possibly `state.json` while the daemon runs; the daemon must pick both up without restart.
+
+Steps:
+1. `src/watch.js`: `watch({dirs, stateFile, onScripts, onState, debounceMs=300})` using `node:fs` `watch` (recursive on macOS, skip `_archive`); returns `{close()}`. Debounce per kind. For `stateFile`, ignore events whose mtime+size equal the last value reported by `store.lastWrite()` (add that getter in `store.js`).
+2. `server.js`: on scripts change → `rescan()` (same code as `POST /api/rescan`), emit SSE `rescan`; if a prompter client reports `playing=true` (add `POST /api/playing {playing}` called by the UI on play/pause), defer until pause. On state change → parse, require `version===1`, replace in-memory state, emit SSE `state`; invalid → log warning, keep state.
+3. `GET /api/status` and MCP `get_status` add `watching`, `lastRescanAt`, `lastExternalStateReloadAt` (ISO or null).
+4. Tests with a temp home and temp scripts dir: append a new video to a script → within 2 s `/api/queue` contains it and done status of others is intact; rewrite `state.json` with a changed `order` → reflected; write garbage → ignored and server still serves; the daemon's own save does not trigger a reload (counter stays 0).
+
+Acceptance criteria:
+- `npm test` passes.
+- Manual: with daemon running, `echo` a new `## ZZ-1. Test` + `> "hi"` block into a fixture copy of the scripts dir → `node bin/teleprompter.js status` shows it counted without restart.
+
+Files touched: `src/watch.js`, `src/server.js`, `src/store.js`, `src/api.js`, `bin/mcp.js` (get_status passthrough), `ui/app.js` (playing report, rescan/state events), `test/watch.test.js`.
+
+---
+
+### T18. Desktop Extension package (.mcpb) for Claude Desktop and Cowork
+Milestone: M8
+Depends on: T9, T14
+
+Context: §12 channel 1. One-click install replaces hand-editing `claude_desktop_config.json`, and makes the tools available where Cowork runs.
+
+Steps:
+1. Check the current `.mcpb` manifest spec at install time (`npx @anthropic-ai/mcpb --help` or the published manifest docs); do not guess field names.
+2. `extension/manifest.json`: name `teleprompter`, server type `node`, entry `bin/mcp.js`, user config for `scriptDirs` and `home` (defaults from config.js), tools list = section 6 names.
+3. `npm run pack` script that builds `dist/teleprompter.mcpb` (bundle `bin`, `src`, `ui`, `node_modules` prod deps, `package.json`); `dist/` in `.gitignore`.
+4. README section "Install in Claude Desktop / Cowork": double-click the `.mcpb`, approve, restart; fallback = config snippet. Document that Cowork can edit script files in `scriptDirs` and that the prompter picks them up (T17).
+5. Verify by installing it in Claude Desktop on this Mac and calling `get_status` and `list_queue` from a chat; if Cowork is available, repeat from a Cowork task and record the result in the issue (works / does not reach the tools, and exactly what the error is). If Cowork cannot reach the tools, comment on the issue and stop; the user decides the next channel.
+
+Acceptance criteria:
+- `npm run pack` produces `dist/teleprompter.mcpb`; `unzip -l dist/teleprompter.mcpb` lists `manifest.json` and `bin/mcp.js`.
+- Manual: tools visible in Claude Desktop after install; result for Cowork recorded in the issue.
+- `npm test` passes.
+
+Files touched: `extension/manifest.json`, `package.json`, `.gitignore`, `README.md`.
