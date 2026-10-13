@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import demoScript from './demo-script.js';
 import idHeadings from './id-headings.js';
 
 // each parser: { name, matches(path, text) -> bool, parse(path, text) -> Video[] }
 export const parsers = [];
 export const register = (parser) => parsers.push(parser);
-register(idHeadings); // last: formats with a narrower `matches` are registered before it
+register(demoScript); // narrower `matches` first, id-headings (any .md) last
+register(idHeadings);
 
 export function parseFile(path, text) {
   const parser = parsers.find((p) => p.matches(path, text));

@@ -1,0 +1,1254 @@
+{
+  "videos": [
+    {
+      "id": "CMP-01",
+      "title": "SRA long-form demo",
+      "file": "sra-demo-video-script-v3-20260929.md",
+      "line": 75,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 to 0:30. The title, then the promise paid"
+        },
+        {
+          "t": "say",
+          "text": "This is deploying to three EKS clusters from one Git repo. Here is what that looks like when it works, and then I will show you how to get there."
+        },
+        {
+          "t": "say",
+          "text": "Three clusters. One commit. Nobody touched a kubeconfig. If you run more than one EKS cluster, that is the whole video."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 to 1:30. Why this is not free today"
+        },
+        {
+          "t": "say",
+          "text": "Right now, answering 'what is running where' means doing this. And it gets exactly one context worse every time somebody spins up another cluster."
+        },
+        {
+          "t": "say",
+          "text": "EKS is not doing anything wrong here. It runs one cluster very well. Managing a fleet of them is a different job, and nothing in EKS was built to do it."
+        },
+        {
+          "t": "cue",
+          "text": "1:30 to 3:30. Obstacle 1. Import what already exists"
+        },
+        {
+          "t": "say",
+          "text": "These clusters are in production. I am not rebuilding them and neither are you."
+        },
+        {
+          "t": "say",
+          "text": "That is a cluster that was already serving traffic five minutes ago, and it still is. Nothing about it changed except that I can now see it from here."
+        },
+        {
+          "t": "cue",
+          "text": "3:30 to 4:30. Obstacle 2. One view that answers the question"
+        },
+        {
+          "t": "say",
+          "text": "Same question as before. What is running where. Here."
+        },
+        {
+          "t": "cue",
+          "text": "4:30 to 6:30. Obstacle 3. Deploy once, land everywhere"
+        },
+        {
+          "t": "say",
+          "text": "Fleet is Rancher's GitOps engine. You point it at a Git repository and it keeps every cluster you choose in sync with what is in there."
+        },
+        {
+          "t": "say",
+          "text": "One commit. Three clusters. And when the fourth one arrives, it is the same commit."
+        },
+        {
+          "t": "cue",
+          "text": "6:30 to 7:30. Optional. Access without the ticket queue"
+        },
+        {
+          "t": "say",
+          "text": "Defined once, enforced everywhere, revoked in one place. That is the part people usually solve with a spreadsheet."
+        },
+        {
+          "t": "say",
+          "text": "One limit worth saying out loud. Single sign-on and LDAP are not available in the current release, so external authentication and Rancher groups do not work today."
+        },
+        {
+          "t": "cue",
+          "text": "7:30 to 8:30. Where this stops"
+        },
+        {
+          "t": "say",
+          "text": "This manages Amazon EKS clusters. Only EKS. Not self-managed Kubernetes, not EKS Anywhere, not another cloud, not on-prem. If your fleet is mixed, this is not your tool, and SUSE Rancher Prime, which you run yourself, probably is."
+        },
+        {
+          "t": "say",
+          "text": "And it is SaaS, so there is no management cluster for you to patch, back up and upgrade. That is the actual trade. You give up some control and you stop operating the thing that operates your clusters."
+        },
+        {
+          "t": "cue",
+          "text": "8:30 to 9:30. Cost, then the close"
+        },
+        {
+          "t": "say",
+          "text": "$168 per month for a base of 24 managed vCPUs, then $7 per additional managed vCPU. EKS and EC2 costs are billed by AWS. There is a 30 day free trial. You buy it on AWS Marketplace, so it lands on the AWS bill you already have, and it may count toward eligible AWS commitments, depending on your agreement."
+        },
+        {
+          "t": "say",
+          "text": "If you run one cluster, you do not need this and I would tell you so. If you run three and more than one team touches them, import two of them and see what the single view tells you. An afternoon is enough to know."
+        },
+        {
+          "t": "cue",
+          "text": "Capture"
+        },
+        {
+          "t": "say",
+          "text": "Link to the trial and to the hands-on workshop below. If you would rather work through it with someone, the workshop is the better door."
+        }
+      ]
+    },
+    {
+      "id": "CMP-02",
+      "title": "The question every EKS user asks me",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 27,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "Someone at an AWS event asked me whether he needed a management layer on top of EKS, or whether he was about to be sold something he did not need. He ran three clusters."
+        },
+        {
+          "t": "cue",
+          "text": "0:12"
+        },
+        {
+          "t": "say",
+          "text": "It is the question I get most, and almost nobody answers it honestly, because the honest answer sometimes is no."
+        },
+        {
+          "t": "cue",
+          "text": "0:25"
+        },
+        {
+          "t": "say",
+          "text": "Here is the distinction I gave him. EKS runs clusters. Managing a fleet of them is a different layer, with different problems. Whether he needed that layer had very little to do with how good EKS is."
+        },
+        {
+          "t": "cue",
+          "text": "0:45"
+        },
+        {
+          "t": "say",
+          "text": "It had almost everything to do with how many people and how many environments were touching those three clusters."
+        },
+        {
+          "t": "cue",
+          "text": "0:58 No answer. Question in the comments."
+        },
+        {
+          "t": "say",
+          "text": "So before anyone tells you what to buy. How many clusters do you run, and how many people need access to them? That is where this actually gets decided."
+        }
+      ]
+    },
+    {
+      "id": "CMP-03",
+      "title": "What breaks when you hit EKS cluster #3",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 52,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 Straight into the arithmetic the post opens with."
+        },
+        {
+          "t": "say",
+          "text": "Do this before you decide anything. Count the people on your team who need access to a cluster. Multiply by the number of clusters you run."
+        },
+        {
+          "t": "cue",
+          "text": "0:15 The product of those two numbers appears on screen as the viewer's own figure, not ours."
+        },
+        {
+          "t": "say",
+          "text": "That result is how many access decisions somebody on your team is maintaining by hand today."
+        },
+        {
+          "t": "cue",
+          "text": "0:28"
+        },
+        {
+          "t": "say",
+          "text": "Now add one cluster and run it again. Nothing broke. The number just moved, and it moved by the size of your team rather than by one."
+        },
+        {
+          "t": "cue",
+          "text": "0:45"
+        },
+        {
+          "t": "say",
+          "text": "That is what cluster three is. Not a limit, not a failure. The point where the work stops scaling with clusters and starts scaling with clusters times people."
+        },
+        {
+          "t": "cue",
+          "text": "0:58"
+        },
+        {
+          "t": "say",
+          "text": "Nobody notices the day it changes, because every individual grant still takes five minutes."
+        }
+      ]
+    },
+    {
+      "id": "CMP-04",
+      "title": "I asked 10 SREs how they handle RBAC across 5 clusters",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 77,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "I asked ten people who run more than three EKS clusters how they actually handle access across them. Not what the docs say. What they do."
+        },
+        {
+          "t": "cue",
+          "text": "0:15 Three answers on screen, one at a time, quoted and unattributed."
+        },
+        {
+          "t": "cue",
+          "text": "0:45"
+        },
+        {
+          "t": "say",
+          "text": "Nobody described a system. Everybody described a habit that used to work."
+        },
+        {
+          "t": "cue",
+          "text": "0:55"
+        },
+        {
+          "t": "say",
+          "text": "If you run five clusters, which of those three is you?"
+        }
+      ]
+    },
+    {
+      "id": "CMP-05",
+      "title": "How long does a developer wait for cluster access?",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 100,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 The situation, exactly as the post opens it."
+        },
+        {
+          "t": "say",
+          "text": "Something is failing in staging. A developer needs to look at the pods in one namespace, right now. The only people who can grant that are the two engineers with admin on the cluster. One is on holiday. The other is in a meeting."
+        },
+        {
+          "t": "cue",
+          "text": "0:20"
+        },
+        {
+          "t": "say",
+          "text": "The problem is not that access is hard to grant. Each one takes five minutes."
+        },
+        {
+          "t": "cue",
+          "text": "0:30"
+        },
+        {
+          "t": "say",
+          "text": "The problem is that every grant needs the same small group of people. So the queue grows with every cluster and every team, and it is longest exactly when something is on fire."
+        },
+        {
+          "t": "cue",
+          "text": "0:50 No answer. Question in the comments."
+        },
+        {
+          "t": "say",
+          "text": "How long does it take at your place, from asking to looking at the pods? I want the real number, not the SLA."
+        }
+      ]
+    },
+    {
+      "id": "CMP-06",
+      "title": "What is your EKS bill hiding?",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 121,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 Dashboard on screen. CPU reserved 30 percent, memory 32 percent."
+        },
+        {
+          "t": "say",
+          "text": "This cluster has plenty of room by every number a person normally looks at."
+        },
+        {
+          "t": "cue",
+          "text": "0:12 The deployment."
+        },
+        {
+          "t": "say",
+          "text": "Twelve replicas of a tiny application, on two nodes. Six started."
+        },
+        {
+          "t": "cue",
+          "text": "0:22 The six Pending pods."
+        },
+        {
+          "t": "say",
+          "text": "Six stayed Pending. Same moment, same screen, CPU at 30 percent."
+        },
+        {
+          "t": "cue",
+          "text": "0:35"
+        },
+        {
+          "t": "say",
+          "text": "The cluster was full. Just not of the thing anyone was watching. On EKS with the VPC CNI, a node holds a fixed number of pods, and that ceiling is set by the instance type, not by how much work the pods do."
+        },
+        {
+          "t": "cue",
+          "text": "0:52"
+        },
+        {
+          "t": "say",
+          "text": "Your bill shows you CPU and memory. The thing that stopped your deployment is not on it."
+        }
+      ]
+    },
+    {
+      "id": "SER-01",
+      "title": "The price is on screen three, next to Finish",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 146,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 Thesis first, over the first wizard screen."
+        },
+        {
+          "t": "say",
+          "text": "I have built a lot of Kubernetes clusters from a lot of consoles. Almost none of them told me what AWS was going to charge me before I pressed the button."
+        },
+        {
+          "t": "cue",
+          "text": "0:15 Screens one and two, quickly. Name, version, networking, node sizing."
+        },
+        {
+          "t": "say",
+          "text": "Nothing unusual so far. This part every console does."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 Screen three. Hold on the monthly figure beside the Finish button."
+        },
+        {
+          "t": "say",
+          "text": "This is the part worth showing. An estimate of the monthly AWS cost, on screen, next to Finish, while you can still change your mind. The screen says it is rough, and it leaves out data transfer and storage."
+        },
+        {
+          "t": "cue",
+          "text": "0:42 Change the node size. The number moves."
+        },
+        {
+          "t": "say",
+          "text": "And it moves when you move the thing that makes it move."
+        },
+        {
+          "t": "cue",
+          "text": "0:52"
+        },
+        {
+          "t": "say",
+          "text": "Creating an EKS cluster is not the interesting part. Everything creates EKS clusters. Knowing roughly what AWS will charge before you commit is."
+        }
+      ]
+    },
+    {
+      "id": "SER-11",
+      "title": "Who has admin on every cluster, right now?",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 171,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "Here is a question you should be able to answer in under five minutes. Who has admin on every one of your EKS clusters, right now?"
+        },
+        {
+          "t": "cue",
+          "text": "0:12"
+        },
+        {
+          "t": "say",
+          "text": "Not who you gave it to. Who holds it today."
+        },
+        {
+          "t": "cue",
+          "text": "0:20"
+        },
+        {
+          "t": "say",
+          "text": "On EKS that answer lives inside each cluster, in the aws-auth ConfigMap, in access entries, or in both, depending on the cluster's authentication mode. And on a cluster still on the ConfigMap, the person who created it holds admin without being written down anywhere you can list."
+        },
+        {
+          "t": "cue",
+          "text": "0:36"
+        },
+        {
+          "t": "say",
+          "text": "Which means the answer is not slow to find. It is not there."
+        }
+      ]
+    },
+    {
+      "id": "SER-07",
+      "title": "It asks for an IAM role before it asks for a password",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 192,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 The first screen after subscribing."
+        },
+        {
+          "t": "say",
+          "text": "You subscribed on AWS Marketplace, the 30 day clock is running, and you log in expecting a dashboard."
+        },
+        {
+          "t": "cue",
+          "text": "0:12"
+        },
+        {
+          "t": "say",
+          "text": "Instead it asks you for something most SaaS never asks for. An IAM role inside your own AWS account."
+        },
+        {
+          "t": "cue",
+          "text": "0:24"
+        },
+        {
+          "t": "say",
+          "text": "Which feels like friction. It is the opposite. It is the product telling you up front that it works inside your account rather than around it."
+        },
+        {
+          "t": "cue",
+          "text": "0:38"
+        },
+        {
+          "t": "say",
+          "text": "It is also the step that decides whether your first ten minutes take ten minutes or three days, because the person who can approve that role is often not the person doing the trial."
+        },
+        {
+          "t": "cue",
+          "text": "0:52"
+        },
+        {
+          "t": "say",
+          "text": "So before you start the clock, find out who that person is."
+        }
+      ]
+    },
+    {
+      "id": "SER-02",
+      "title": "What it builds in your AWS account, and what it removes",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 217,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 to 0:30. Who this is for"
+        },
+        {
+          "t": "say",
+          "text": "Somebody on your platform team wants to try a SaaS product that manages EKS, and it is asking for an IAM role in your account. You are the person who has to say yes. This is for you, and it is five minutes."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 to 1:15. The short version, stated before the detail"
+        },
+        {
+          "t": "cue",
+          "text": "1:15 to 3:00. The stacks, on screen"
+        },
+        {
+          "t": "cue",
+          "text": "3:00 to 4:15. The role, slowly"
+        },
+        {
+          "t": "cue",
+          "text": "4:15 to 5:00. Deletion"
+        },
+        {
+          "t": "say",
+          "text": "This manages Amazon EKS clusters. Not self managed Kubernetes on EC2, not EKS Anywhere, not other clouds, not on premises. For a mixed estate, SUSE Rancher Prime is the one to look at."
+        }
+      ]
+    },
+    {
+      "id": "SER-03",
+      "title": "Six pods started. Six stayed Pending",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 258,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 The commit. Twelve replicas."
+        },
+        {
+          "t": "cue",
+          "text": "0:08 `kubectl get pods`. Six Running, six Pending. No voiceover."
+        },
+        {
+          "t": "cue",
+          "text": "0:18 `kubectl describe` on one Pending pod. The reason on screen."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 Cut to the dashboard. CPU 30 percent, memory 32 percent."
+        },
+        {
+          "t": "say",
+          "text": "At that exact moment."
+        },
+        {
+          "t": "cue",
+          "text": "0:42"
+        },
+        {
+          "t": "say",
+          "text": "Two nodes. The pod ceiling per node comes from the instance type, and it is the number that ran out."
+        },
+        {
+          "t": "cue",
+          "text": "0:52"
+        },
+        {
+          "t": "say",
+          "text": "Capacity is not one number. It is whichever of them you hit first, and it is rarely the one on the dashboard."
+        }
+      ]
+    },
+    {
+      "id": "PER-03",
+      "title": "Against doing nothing",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 284,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "This is the case for not buying anything. Made properly, because most people making it are selling something."
+        },
+        {
+          "t": "cue",
+          "text": "0:15"
+        },
+        {
+          "t": "say",
+          "text": "If you run one cluster, or two that one team touches, doing it by hand is correct. The work fits in the heads of the people doing it. Every tool you add is a tool you then own."
+        },
+        {
+          "t": "cue",
+          "text": "0:35"
+        },
+        {
+          "t": "say",
+          "text": "And you already know the counter argument, which is that it does not scale. That is true and it is also useless, because nobody decides based on it."
+        },
+        {
+          "t": "cue",
+          "text": "0:50 The line where it stops holding."
+        },
+        {
+          "t": "say",
+          "text": "Here is where it actually stops. Not at a cluster count. At the first time somebody asks you a question about your own estate and you cannot answer it from memory."
+        },
+        {
+          "t": "cue",
+          "text": "1:10"
+        },
+        {
+          "t": "say",
+          "text": "Who has admin everywhere. What is running where. Which environments have drifted. If you still answer those from memory, keep doing it by hand."
+        },
+        {
+          "t": "cue",
+          "text": "1:22"
+        },
+        {
+          "t": "say",
+          "text": "If you answer them by going and looking, three times, you already built a process. You just did not write it down."
+        }
+      ]
+    },
+    {
+      "id": "PER-02",
+      "title": "Against the platform you built yourself",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 314,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 to 0:45. Recognition, not a pitch"
+        },
+        {
+          "t": "say",
+          "text": "If you run more than two clusters, some version of that list exists at your place. Somebody wrote it, it works, and it was the right thing to do."
+        },
+        {
+          "t": "cue",
+          "text": "0:45 to 2:00. What it cost to get here, honestly"
+        },
+        {
+          "t": "cue",
+          "text": "2:00 to 4:00. The part that is never priced"
+        },
+        {
+          "t": "cue",
+          "text": "4:00 to 5:30. The comparison"
+        },
+        {
+          "t": "cue",
+          "text": "5:30 to 6:30. When keeping yours is right"
+        },
+        {
+          "t": "cue",
+          "text": "6:30 to 7:00. Close"
+        },
+        {
+          "t": "say",
+          "text": "The question is not whether what you built is good. It is whether you want to keep being the vendor for it."
+        }
+      ]
+    },
+    {
+      "id": "PER-04",
+      "title": "Self-hosted Rancher against SRA",
+      "file": "sra-video-scripts-block1-v2-20260929.md",
+      "line": 361,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 to 0:30. The disqualifier first"
+        },
+        {
+          "t": "say",
+          "text": "If any of your clusters are not Amazon EKS, you want SUSE Rancher Prime, which you run yourself, and you can stop here with a clear answer. SUSE Rancher for AWS manages Amazon EKS clusters only. Not AKS, not GKE, not on premises, not self managed Kubernetes on EC2, not EKS Anywhere."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 to 1:00. For everyone still here"
+        },
+        {
+          "t": "say",
+          "text": "If every cluster you run and every cluster you plan to run is EKS, both options do the fleet job, with one difference to know first: SUSE Rancher for AWS does not offer single sign-on or LDAP in the current release. After that, the choice comes down to one question. Do you want to operate the management plane yourself, or not?"
+        },
+        {
+          "t": "cue",
+          "text": "1:00 to 3:00. The same task, both ways"
+        },
+        {
+          "t": "cue",
+          "text": "3:00 to 4:15. Who is paged"
+        },
+        {
+          "t": "cue",
+          "text": "4:15 to 5:00. Close"
+        },
+        {
+          "t": "say",
+          "text": "Same fleet job, two operating models. Pick the one whose failure mode you want to own."
+        }
+      ]
+    },
+    {
+      "id": "SER-06",
+      "title": "The first attempt at handing Helm to Fleet fails",
+      "file": "sra-video-scripts-block2-v1-20260920.md",
+      "line": 13,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 Installed Apps on screen, two applications side by side."
+        },
+        {
+          "t": "say",
+          "text": "Two applications on the same cluster. One says Managed, because a file in Git owns it. The other says nothing, because its owner is somebody's memory."
+        },
+        {
+          "t": "cue",
+          "text": "0:12"
+        },
+        {
+          "t": "say",
+          "text": "Every team adopting GitOps has that second application. Serving traffic, installed by hand months ago, and you do not want to delete it and redeploy."
+        },
+        {
+          "t": "cue",
+          "text": "0:24 The fleet.yaml on screen. Same chart, same version, same release name, same namespace."
+        },
+        {
+          "t": "say",
+          "text": "So you describe it in Git and point Fleet at it. Fleet does not install a second copy, which is right. It runs a Helm upgrade on the release that is already there. And the upgrade fails."
+        },
+        {
+          "t": "cue",
+          "text": "0:38 The conflict error, held on screen long enough to read."
+        },
+        {
+          "t": "say",
+          "text": "Server-side apply will not hand a field to a new owner unless it is told to. The fields Git wants belong to the field manager from the manual install."
+        },
+        {
+          "t": "cue",
+          "text": "0:52 Revisions 14, 15, 16 ticking past."
+        },
+        {
+          "t": "say",
+          "text": "Fleet retries. Three revisions in about a minute, all failing the same way, while the application carries on serving its original values. Nothing broke. Nothing converged either."
+        },
+        {
+          "t": "cue",
+          "text": "1:05 The fix, one key."
+        },
+        {
+          "t": "say",
+          "text": "One line. force, true, in the Helm block."
+        },
+        {
+          "t": "cue",
+          "text": "1:15 The commit, then revision 18."
+        },
+        {
+          "t": "say",
+          "text": "Thirty-two seconds later: deployed, two pods with the values from Git, Fleet labels on the resource, and the application sitting next to the ones Fleet installed itself. It never went down."
+        },
+        {
+          "t": "cue",
+          "text": "1:28"
+        },
+        {
+          "t": "say",
+          "text": "The failed attempts in between cost nothing but retries. Which is the point. Try this on something that matters, and the first attempt failing is the expected result, not the emergency."
+        }
+      ]
+    },
+    {
+      "id": "SER-05",
+      "title": "What Delete actually deletes",
+      "file": "sra-video-scripts-block2-v1-20260920.md",
+      "line": 56,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 The delete dialog on screen, exactly as it reads."
+        },
+        {
+          "t": "say",
+          "text": "You are attempting to delete the Git Repo legacy-web-adoption. Cancel, or Delete."
+        },
+        {
+          "t": "cue",
+          "text": "0:10"
+        },
+        {
+          "t": "say",
+          "text": "Reading that, most people conclude they are removing a pointer. The application keeps running, the link goes away, and if it was a mistake you add the repository back."
+        },
+        {
+          "t": "cue",
+          "text": "0:22 Confirm. Then the cluster, read live."
+        },
+        {
+          "t": "say",
+          "text": "The Deployment, gone. The Service, gone. The entry under Installed Apps, gone. Both Helm release revisions, gone. No pods in the namespace, no release history to roll back to."
+        },
+        {
+          "t": "cue",
+          "text": "0:38 Hold."
+        },
+        {
+          "t": "say",
+          "text": "Deleting the repository object deletes the applications it deployed, on every cluster it targeted. The link and the workload are the same thing."
+        },
+        {
+          "t": "cue",
+          "text": "0:48 The sharper half."
+        },
+        {
+          "t": "say",
+          "text": "And that application did not start life in Git. It was installed by hand first, then handed over. The original revision from the manual install was still in the history. It went too. Fleet does not distinguish between what it installed and what it adopted."
+        },
+        {
+          "t": "cue",
+          "text": "1:03 The setting."
+        },
+        {
+          "t": "say",
+          "text": "There is a checkbox that changes all of this. Always keep resources, step 4 of the create wizard, off by default, and not mentioned anywhere in that delete dialog. It is a decision taken weeks earlier by whoever created the repository."
+        },
+        {
+          "t": "cue",
+          "text": "1:18"
+        },
+        {
+          "t": "say",
+          "text": "Turn it on and the workload survives. It also keeps Fleet's label and still reads Managed, with nothing managing it. So you protect the application and quietly get a second problem."
+        }
+      ]
+    },
+    {
+      "id": "SER-08",
+      "title": "Your staging does not match prod. Here is the diff",
+      "file": "sra-video-scripts-block2-v1-20260920.md",
+      "line": 89,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "Somebody scaled a deployment at 2am to stop the paging. The incident ended. Nobody wrote it down."
+        },
+        {
+          "t": "cue",
+          "text": "0:12 The scale, on the imported production cluster. 2 replicas to 4."
+        },
+        {
+          "t": "cue",
+          "text": "0:20 The bundle goes Modified and stays there. No correction."
+        },
+        {
+          "t": "say",
+          "text": "Self-healing is off by default, and with it off Fleet does not repair anything. It writes the best drift report in the product."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 The condition message on screen, held."
+        },
+        {
+          "t": "say",
+          "text": "The cluster, the resource, and the value Git wants. Not out of sync. Not a diff you go and compute. The field and the desired value, in the condition, on the repository page."
+        },
+        {
+          "t": "cue",
+          "text": "0:42 The turn."
+        },
+        {
+          "t": "say",
+          "text": "Two settings, two different products. Self-healing on is a cluster that repairs itself and tells you nothing. Off is a monitor that tells you exactly what a human changed and waits for you."
+        },
+        {
+          "t": "cue",
+          "text": "0:52"
+        },
+        {
+          "t": "say",
+          "text": "Neither is wrong. Picking one per repository, on purpose, is the part teams skip."
+        }
+      ]
+    },
+    {
+      "id": "SER-04",
+      "title": "45 percent full on a cluster with nothing on it",
+      "file": "sra-video-scripts-block2-v1-20260920.md",
+      "line": 120,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 The cluster goes Active. Straight to the dashboard."
+        },
+        {
+          "t": "say",
+          "text": "Nothing deployed, nothing installed, nothing configured. The first screen already has an opinion about your nodes."
+        },
+        {
+          "t": "cue",
+          "text": "0:10 The capacity row, held."
+        },
+        {
+          "t": "say",
+          "text": "CPU reserved, 13 percent. Memory, 5 percent. Pods, 10 of 22."
+        },
+        {
+          "t": "cue",
+          "text": "0:20 The Nodes page. One node at 55 percent of its pod limit."
+        },
+        {
+          "t": "say",
+          "text": "Twenty-two pods across two nodes is eleven each, and eleven is not a Kubernetes number. It is an EC2 one. With the default VPC CNI every pod takes a real VPC address, so the ceiling comes from the instance type. A t3.small allows 11. A t3.medium, 17."
+        },
+        {
+          "t": "cue",
+          "text": "0:32"
+        },
+        {
+          "t": "say",
+          "text": "Which means about a dozen slots left once the system pods are in. Plenty for a first application. Not much for a real one. And you will hit that limit long before CPU."
+        },
+        {
+          "t": "cue",
+          "text": "0:42"
+        },
+        {
+          "t": "say",
+          "text": "If you do, the fix is a bigger instance type or prefix delegation on the CNI. Not more CPU."
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "title": "Do you really need more than EKS? An honest answer",
+      "file": "sra-videos-from-blog-v3-20260929.md",
+      "line": 32,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "Script"
+        },
+        {
+          "t": "cue",
+          "text": "0:00 to 0:30. The question, verbatim from the opening"
+        },
+        {
+          "t": "say",
+          "text": "At an AWS event recently, someone asked me a question I get constantly. He ran three Amazon EKS clusters, and he wanted to know, plainly, whether a management layer on top was worth it, or whether he was about to be sold something he did not need."
+        },
+        {
+          "t": "say",
+          "text": "I did not pitch him. I gave him the distinction I actually believe in. EKS runs clusters. Managing a fleet of them is a different layer with different problems. Whether he needed that layer had very little to do with how good EKS is, and almost everything to do with how many people and environments were touching those three clusters."
+        },
+        {
+          "t": "say",
+          "text": "By the end of the conversation he had his answer, and it took about four minutes. This is the longer version."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 to 2:00. What EKS gives you"
+        },
+        {
+          "t": "say",
+          "text": "EKS was designed to run one Kubernetes cluster in AWS, well. It does that."
+        },
+        {
+          "t": "cue",
+          "text": "2:00 to 4:00. Where it stops"
+        },
+        {
+          "t": "say",
+          "text": "None of this is a flaw in EKS. EKS is infrastructure. Fleet operations sit on a different layer, and the moment you cross into that layer the problem becomes yours to solve."
+        },
+        {
+          "t": "cue",
+          "text": "4:00 to 4:30. The diagram"
+        },
+        {
+          "t": "say",
+          "text": "EKS works vertically, one cluster at a time. The problems that come with a fleet run horizontally across all of them."
+        },
+        {
+          "t": "cue",
+          "text": "4:30 to 6:00. The part that actually decides it"
+        },
+        {
+          "t": "say",
+          "text": "Once you accept that the cluster sprawl problem is real, you go looking for something to solve it. Most options answer the question by handing you a new thing to operate. Install Rancher yourself and you now run a management cluster. You patch it, you back it up, you upgrade it, and it joins the on-call rotation. For teams that want full control, that trade is worth making, and plenty of them make it happily."
+        },
+        {
+          "t": "say",
+          "text": "But it means the real question is not do I need a management layer. Past two clusters, most teams eventually do. The question is what getting one costs you to run."
+        },
+        {
+          "t": "cue",
+          "text": "6:00 to 7:15. The six triggers"
+        },
+        {
+          "t": "cue",
+          "text": "7:15 to 9:00. What SUSE Rancher for AWS is"
+        },
+        {
+          "t": "say",
+          "text": "It manages Amazon EKS clusters. That is the scope. Self-managed Kubernetes on RKE, EKS Anywhere, other clouds and on-prem clusters are outside it, and if that is your shape then SUSE Rancher Prime, the self-hosted Rancher, is the better fit."
+        },
+        {
+          "t": "say",
+          "text": "One thing to be straight about. Single sign-on and LDAP are not available in the current release, so external authentication and Rancher groups do not work today. If connecting this to your identity provider on day one is the deal breaker, that is worth knowing before the trial rather than during it."
+        },
+        {
+          "t": "cue",
+          "text": "9:00 to 10:00. The honest close"
+        },
+        {
+          "t": "say",
+          "text": "For one cluster, EKS on its own is the right answer and I would tell you so."
+        },
+        {
+          "t": "say",
+          "text": "For three, it depends much less on the number than on how many people touch them, how many environments you keep in sync, and how long it takes you to answer a question about access. That is what I told the person at the event, and he left able to make the call himself, which was the point."
+        },
+        {
+          "t": "say",
+          "text": "If that list landed for you, import two clusters and see what the single view tells you. An afternoon is enough to know."
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "title": "Import two clusters and see what the single view tells you",
+      "file": "sra-videos-from-blog-v3-20260929.md",
+      "line": 112,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "Script"
+        },
+        {
+          "t": "cue",
+          "text": "0:00 to 0:30. The instruction, then the end state"
+        },
+        {
+          "t": "say",
+          "text": "The post this comes from ends with a line: import two clusters and see what the single view tells you, an afternoon is enough to know. So that is what this is. Two EKS clusters that already exist, imported, and then the honest answer to whether the single view was worth it."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 to 1:30. The starting position"
+        },
+        {
+          "t": "cue",
+          "text": "1:30 to 5:00. Import, uncut"
+        },
+        {
+          "t": "cue",
+          "text": "5:00 to 6:30. The single view"
+        },
+        {
+          "t": "say",
+          "text": "Same question. What is running where. Here."
+        },
+        {
+          "t": "cue",
+          "text": "6:30 to 9:00. Fleet"
+        },
+        {
+          "t": "say",
+          "text": "The other thing I have been running against it is deploying to more than one cluster without doing it more than once. Fleet is Rancher's GitOps engine. You point it at a Git repository and it keeps every cluster you choose in sync with what is in there."
+        },
+        {
+          "t": "cue",
+          "text": "9:00 to 10:00. The scope, before anyone buys the wrong thing"
+        },
+        {
+          "t": "cue",
+          "text": "10:00 to 11:00. Was it worth the afternoon"
+        }
+      ]
+    },
+    {
+      "id": "S1",
+      "title": "The question at the AWS event",
+      "file": "sra-videos-from-blog-v3-20260929.md",
+      "line": 170,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00 Straight in, no setup."
+        },
+        {
+          "t": "say",
+          "text": "Someone at an AWS event asked me whether he needed a management layer on top of EKS, or whether he was about to be sold something he did not need. He ran three clusters."
+        },
+        {
+          "t": "cue",
+          "text": "0:12"
+        },
+        {
+          "t": "say",
+          "text": "I did not pitch him. I told him the distinction I actually believe in. EKS runs clusters. Managing a fleet of them is a different layer, with different problems."
+        },
+        {
+          "t": "cue",
+          "text": "0:30 Diagram on screen."
+        },
+        {
+          "t": "say",
+          "text": "EKS works vertically, one cluster at a time. The problems that come with a fleet run horizontally across all of them."
+        },
+        {
+          "t": "cue",
+          "text": "0:45"
+        },
+        {
+          "t": "say",
+          "text": "So whether he needed that layer had very little to do with how good EKS is. It had almost everything to do with how many people and environments were touching those three clusters."
+        },
+        {
+          "t": "cue",
+          "text": "0:55"
+        },
+        {
+          "t": "say",
+          "text": "That took four minutes and he left able to make the call himself."
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "The six questions",
+      "file": "sra-videos-from-blog-v3-20260929.md",
+      "line": 194,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "Six questions. Count the ones you answer yes to."
+        },
+        {
+          "t": "cue",
+          "text": "0:05 On screen as a checklist, read at pace."
+        },
+        {
+          "t": "say",
+          "text": "More than one cluster, and more than one team touching them. You copy RBAC or policy config between environments by hand. Developers open tickets to get cluster access. Someone asks who has admin on every cluster and you cannot answer in five minutes. You cannot say what is running where in under a minute. You can see cost per cluster but not waste across the fleet."
+        },
+        {
+          "t": "cue",
+          "text": "0:40"
+        },
+        {
+          "t": "say",
+          "text": "None or one of those, EKS on its own is doing the job today. Come back to it when the next cluster lands."
+        },
+        {
+          "t": "cue",
+          "text": "0:50"
+        },
+        {
+          "t": "say",
+          "text": "Two or more, and you are already paying for the missing layer. In hours rather than dollars."
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "Who should not buy this",
+      "file": "sra-videos-from-blog-v3-20260929.md",
+      "line": 214,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "This is a vendor telling you who should not buy the product."
+        },
+        {
+          "t": "cue",
+          "text": "0:08"
+        },
+        {
+          "t": "say",
+          "text": "SUSE Rancher for AWS manages Amazon EKS clusters. That is the scope."
+        },
+        {
+          "t": "cue",
+          "text": "0:18"
+        },
+        {
+          "t": "say",
+          "text": "Self-managed Kubernetes on RKE, EKS Anywhere, other clouds, on-prem. All outside it. If your fleet is mixed, this is not your tool, and SUSE Rancher Prime is the better fit."
+        },
+        {
+          "t": "cue",
+          "text": "0:38"
+        },
+        {
+          "t": "say",
+          "text": "If EKS is your platform and you plan to keep it that way, the narrowness is the whole point. It is what lets this be a service you consume rather than a system you run."
+        },
+        {
+          "t": "cue",
+          "text": "0:55"
+        },
+        {
+          "t": "say",
+          "text": "Narrow is not a limitation here. It is the trade."
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "The trade nobody mentions",
+      "file": "sra-videos-from-blog-v3-20260929.md",
+      "line": 238,
+      "blocks": [
+        {
+          "t": "cue",
+          "text": "0:00"
+        },
+        {
+          "t": "say",
+          "text": "Everyone will sell you a management layer. Almost nobody tells you what it costs to run one."
+        },
+        {
+          "t": "cue",
+          "text": "0:10"
+        },
+        {
+          "t": "say",
+          "text": "Install Rancher yourself and you now operate a management cluster. You patch it. You back it up. You upgrade it. And it joins the on-call rotation."
+        },
+        {
+          "t": "cue",
+          "text": "0:28"
+        },
+        {
+          "t": "say",
+          "text": "For teams that want full control that trade is worth making, and plenty of them make it happily. It is a real choice, not a mistake."
+        },
+        {
+          "t": "cue",
+          "text": "0:40"
+        },
+        {
+          "t": "say",
+          "text": "But it means the real question was never do I need a management layer. Past two clusters, most teams eventually do."
+        },
+        {
+          "t": "cue",
+          "text": "0:50"
+        },
+        {
+          "t": "say",
+          "text": "The question is what getting one costs you to run."
+        }
+      ]
+    }
+  ],
+  "duplicates": [],
+  "files": 5
+}
