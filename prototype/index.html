@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teleprompter</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --dim:#6b7280; --acc:#30ba78; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:-apple-system,system-ui,sans-serif; }
+  #list { position:fixed; inset:0; overflow:auto; padding:24px 16px 96px; max-width:900px; margin:0 auto; }
+  #list h1 { font-size:20px; color:var(--dim); font-weight:500; }
+  .item { display:flex; gap:12px; padding:14px 12px; border-bottom:1px solid #1f2937; cursor:pointer; font-size:20px; }
+  .item:hover { background:#111827; }
+  .n { color:var(--acc); min-width:2.2em; font-variant-numeric:tabular-nums; }
+  .id { color:var(--dim); min-width:4.5em; font-size:16px; padding-top:3px; }
+  #stage { position:fixed; inset:0; overflow:hidden; display:none; }
+  #scroller { height:100%; overflow-y:scroll; scrollbar-width:none; padding:42vh 8vw 60vh; }
+  #scroller::-webkit-scrollbar { display:none; }
+  #text { margin:0 auto; max-width:1100px; font-size:64px; line-height:1.35; font-weight:600; }
+  #text p { margin:0 0 .7em; }
+  #text .cue { font-size:.4em; color:var(--dim); font-weight:400; margin:1.2em 0 .3em; }
+  .mirror #text { transform:scaleX(-1); }
+  #guide { position:fixed; left:0; right:0; top:40vh; height:2px; background:var(--acc); opacity:.35; pointer-events:none; }
+  #bar { position:fixed; left:0; right:0; bottom:0; display:flex; gap:10px; align-items:center; padding:8px 12px;
+         background:#0b0f14ee; font-size:14px; color:var(--dim); z-index:5; flex-wrap:wrap; }
+  #bar button { background:#1f2937; color:var(--fg); border:0; border-radius:6px; padding:6px 12px; font-size:14px; cursor:pointer; }
+  #bar button.on { background:var(--acc); color:#000; }
+  #heard { margin-left:auto; max-width:40ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="list"><h1>Teleprompter · di «vídeo 1», «CMP 02», «lista»…</h1><div id="items"></div></div>
+<div id="stage"><div id="scroller"><div id="text"></div></div><div id="guide"></div></div>
+<div id="bar">
+  <button id="bvoice">🎤 Voz</button>
+  <button id="bplay">▶ Espacio</button>
+  <button id="bmirror">Espejo (M)</button>
+  <span>Vel <b id="vspeed">40</b> (↑↓)</span>
+  <span>Tamaño <b id="vsize">64</b> (+ −)</span>
+  <button id="blist">Lista (Esc)</button>
+  <span id="heard"></span>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let vids = [], cur = null, playing = false, speed = 40, size = 64, acc = 0, last = 0, rec = null;
+
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const compact = s => norm(s).replace(/ /g,'');
+const NUM = {uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,
+  dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24};
+const toNum = w => /^\d+$/.test(w) ? +w : NUM[w];
+
+async function load() {
+  vids = await (await fetch('/api/videos')).json();
+  $('#items').innerHTML = vids.map((v,i) =>
+    `<div class="item" data-i="${i}"><span class="n">${i+1}</span><span class="id">${v.id}</span><span>${v.title}</span></div>`).join('');
+}
+$('#items').onclick = e => { const el = e.target.closest('.item'); if (el) open(+el.dataset.i); };
+
+function open(i) {
+  cur = vids[i]; if (!cur) return;
+  $('#text').innerHTML = cur.blocks.map(b => `<p class="${b.t}">${b.text.replace(/</g,'&lt;')}</p>`).join('');
+  $('#list').style.display = 'none'; $('#stage').style.display = 'block';
+  $('#scroller').scrollTop = 0; play(false);
+}
+function showList() { play(false); $('#stage').style.display = 'none'; $('#list').style.display = 'block'; load(); }
+function play(on) { playing = on; $('#bplay').classList.toggle('on', on); last = 0; }
+function setSpeed(d) { speed = Math.max(5, Math.min(300, speed + d)); $('#vspeed').textContent = speed; }
+function setSize(d) { size = Math.max(24, Math.min(160, size + d)); $('#text').style.fontSize = size + 'px'; $('#vsize').textContent = size; }
+function mirror() { $('#stage').classList.toggle('mirror'); $('#bmirror').classList.toggle('on'); }
+
+function tick(t) {
+  if (playing && last) {
+    acc += speed * (t - last) / 1000;      // accumulate: scrollTop truncates sub-pixel steps
+    const px = Math.floor(acc); acc -= px; $('#scroller').scrollTop += px;
+  }
+  last = t; requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); play(!playing); }
+  else if (e.key === 'ArrowUp') setSpeed(5); else if (e.key === 'ArrowDown') setSpeed(-5);
+  else if (e.key === '+' || e.key === '=') setSize(4); else if (e.key === '-') setSize(-4);
+  else if (e.key === 'm') mirror(); else if (e.key === 'Escape') showList();
+  else if (e.key === 'Home') $('#scroller').scrollTop = 0;
+});
+$('#bplay').onclick = () => play(!playing); $('#bmirror').onclick = mirror; $('#blist').onclick = showList;
+
+// --- voice (Web Speech API, es-ES) ---
+function command(raw) {
+  const s = norm(raw), c = compact(raw);
+  $('#heard').textContent = '«' + raw + '»';
+  const m = s.match(/(?:video|numero|el) (\S+)$/) || s.match(/^(?:video )?(\S+)$/);
+  if (m && toNum(m[1]) && vids[toNum(m[1]) - 1] && /video|numero|^\S+$/.test(s)) return open(toNum(m[1]) - 1);
+  const hit = vids.findIndex(v => c.includes(compact(v.id)));   // "cmp 02" -> cmp02
+  if (hit >= 0) return open(hit);
+  if (/lista|menu|volver/.test(s)) return showList();
+  if (/(empieza|empezar|arranca|play|sigue|continua|dale)/.test(s)) return play(true);
+  if (/(para|pausa|stop|espera|alto)/.test(s)) return play(false);
+  if (/(mas rapido|mas deprisa|acelera)/.test(s)) return setSpeed(10);
+  if (/(mas lento|mas despacio|frena)/.test(s)) return setSpeed(-10);
+  if (/(mas grande|agranda)/.test(s)) return setSize(8);
+  if (/(mas pequeno|reduce)/.test(s)) return setSize(-8);
+  if (/(principio|reinicia|arriba)/.test(s)) { $('#scroller').scrollTop = 0; return; }
+  if (/espejo/.test(s)) return mirror();
+}
+function voice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $('#heard').textContent = 'Este navegador no tiene reconocimiento de voz: usa Chrome o Safari'; return; }
+  if (rec) { rec.onend = null; rec.stop(); rec = null; $('#bvoice').classList.remove('on'); return; }
+  rec = new SR(); rec.lang = 'es-ES'; rec.continuous = true; rec.interimResults = false;
+  rec.onresult = e => command(e.results[e.results.length - 1][0].transcript);
+  rec.onend = () => rec && rec.start();      // the browser stops after silence: restart
+  rec.onerror = e => { $('#heard').textContent = 'voz: ' + e.error; };
+  rec.start(); $('#bvoice').classList.add('on');
+}
+$('#bvoice').onclick = voice;
+load();
+</script>
+</body>
+</html>
