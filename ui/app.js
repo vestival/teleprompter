@@ -1,4 +1,6 @@
-// List view and prompter stage (spec 7). Hands-free done flow (listo/saltar/deshacer/toma) is T13, voice is T15.
+// List view, prompter stage and voice control (spec 7).
+import { parseCommand } from '/commands.js';
+
 const $ = (s) => document.querySelector(s);
 const EMPTY = { queue: 'La cola está vacía.', done: 'Todavía no hay vídeos grabados.', skipped: 'No hay vídeos saltados.' };
 
@@ -236,6 +238,67 @@ addEventListener('keydown', (e) => {
     if (stageKey(e)) e.preventDefault();
   } else if (/^[1-9]$/.test(e.key)) open({ number: Number(e.key) }).catch(() => {});
 });
+
+// --- voice (Web Speech, es-ES): same handlers as the keys; parseCommand gates what is safe while scrolling ---
+const STAGE_ONLY = new Set(['pause', 'play', 'speed', 'font', 'mirror', 'top', 'done', 'skip', 'undo', 'take']);
+function runCommand({ cmd, arg }) {
+  const st = app.settings;
+  if (STAGE_ONLY.has(cmd) && !inStage()) return false; // from the list only `open` and `list` make sense
+  if (cmd === 'pause') pause();
+  else if (cmd === 'play') play();
+  else if (cmd === 'speed') setSetting('speed', clamp(st.speed + arg, 5, 300));
+  else if (cmd === 'font') setSetting('fontSize', clamp(st.fontSize + arg, 24, 160));
+  else if (cmd === 'mirror') setSetting('mirror', !st.mirror);
+  else if (cmd === 'top') toTop();
+  else if (cmd === 'list') showList();
+  else if (cmd === 'open') open(arg).catch(() => {});
+  else if (stage.busy) return false;
+  else if (cmd === 'done') flow(() => finishVideo('done'));
+  else if (cmd === 'skip') flow(() => finishVideo('skip'));
+  else if (cmd === 'undo') flow(undoLast);
+  else if (cmd === 'take') flow(anotherTake);
+  return true;
+}
+
+const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+let rec = null;
+const mic = (on) => {
+  try { localStorage.setItem('tp.mic', on ? '1' : '0'); } catch { /* storage is only a convenience */ }
+};
+function micOff() {
+  const r = rec;
+  rec = null;
+  r?.stop();
+  $('#b-mic').classList.remove('on');
+}
+function micOn() {
+  rec = new Recognition();
+  rec.lang = 'es-ES';
+  rec.continuous = true;
+  rec.interimResults = false;
+  rec.onresult = (e) => {
+    const said = e.results[e.results.length - 1][0].transcript;
+    const cmd = parseCommand(said, { playing: stage.phase !== 'paused', queueLength: app.queue.length, ids: app.queue.map((v) => v.id) });
+    const accepted = cmd ? runCommand(cmd) : false;
+    $('#heard').textContent = `«${said.trim()}»`;
+    $('#heard').style.opacity = accepted ? 1 : 0.4;
+  };
+  rec.onend = () => { if (rec) try { rec.start(); } catch { micOff(); } }; // the browser stops after silence: restart
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { $('#heard').textContent = 'micrófono bloqueado'; micOff(); mic(false); }
+  };
+  rec.start();
+  $('#b-mic').classList.add('on');
+}
+if (!Recognition) {
+  $('#b-mic').title = 'Este navegador no tiene reconocimiento de voz: usa Chrome';
+  $('#heard').textContent = 'sin reconocimiento de voz (usa Chrome)';
+} else {
+  $('#b-mic').disabled = false;
+  $('#b-mic').title = 'Voz (es-ES)';
+  $('#b-mic').onclick = () => { if (rec) { micOff(); mic(false); } else { micOn(); mic(true); } };
+  try { if (localStorage.getItem('tp.mic') === '1') micOn(); } catch { /* ignore */ }
+}
 
 const events = new EventSource('/api/events');
 events.addEventListener('state', () => { if (!$('#list').hidden) refresh(); else api('/api/queue').then((q) => { app.queue = q.queue; app.current = q.current; }); });
