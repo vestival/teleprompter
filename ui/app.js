@@ -3,7 +3,7 @@ const $ = (s) => document.querySelector(s);
 const EMPTY = { queue: 'La cola está vacía.', done: 'Todavía no hay vídeos grabados.', skipped: 'No hay vídeos saltados.' };
 
 const app = { tab: 'queue', queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
-const stage = { phase: 'paused', last: 0, acc: 0, timer: null }; // phase: paused | counting | playing
+const stage = { phase: 'paused', last: 0, acc: 0, timer: null, busy: false }; // phase: paused | counting | playing
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -59,6 +59,9 @@ async function showStage(id) {
   const v = await api(`/api/video/${encodeURIComponent(id)}`);
   $('#stage-title').textContent = `${v.position ?? '·'} · ${v.id} · ${v.title ?? ''}`;
   $('#stage-meta').textContent = `${v.takes} ${v.takes === 1 ? 'toma' : 'tomas'} · ${v.notes.length} ${v.notes.length === 1 ? 'nota' : 'notas'}`;
+  $('#notes').hidden = v.notes.length === 0;
+  $('#notes summary').textContent = `Notas (${v.notes.length})`;
+  $('#notes-list').replaceChildren(...v.notes.map((n) => el('li', { textContent: n.text })));
   $('#text').replaceChildren(...v.blocks.map((b) => el('p', { className: b.t, textContent: b.text })));
   $('#list').hidden = true;
   $('#stage').hidden = false;
@@ -166,6 +169,38 @@ document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => { app.tab = b.dataset.tab; refresh(); };
 });
 
+// --- hands-free flow: done / skip / undo / take (all ignored while scrolling or while a message is up) ---
+async function toast(text, ms) {
+  stage.busy = true;
+  $('#toast').textContent = text;
+  $('#toast').hidden = false;
+  await new Promise((r) => setTimeout(r, ms));
+  $('#toast').hidden = true;
+  stage.busy = false;
+}
+async function finishVideo(kind) {
+  const label = kind === 'done' ? 'Grabado ✓' : 'Saltado';
+  const r = await api(`/api/${kind === 'done' ? 'done' : 'skip'}`, {});
+  const len = (await api('/api/queue')).queue.length;
+  if (!r.next) {
+    await toast(`${label} ${r.video.id} — Cola vacía`, 3000);
+    return showList();
+  }
+  await toast(`${label} ${r.video.id} — siguiente: ${r.next.id} (${r.next.position ?? 1}/${len})`, 3000);
+  await open({ id: r.next.id });
+}
+async function undoLast() {
+  const r = await api('/api/undo', {});
+  if (!r.undone) return toast('Nada que deshacer', 1500);
+  await toast('Deshecho', 1500);
+  if (r.current) await open({ id: r.current.id });
+}
+async function anotherTake() {
+  await api('/api/take', {});
+  await showStage(app.current);
+}
+const flow = (fn) => fn().catch((err) => toast(`Error: ${err.message}`, 2000));
+
 function stageKey(e) {
   const k = e.key;
   const st = app.settings;
@@ -178,7 +213,11 @@ function stageKey(e) {
   else if (k === '-') setSetting('fontSize', clamp(st.fontSize - 4, 24, 160));
   else if (k === 'Home' || k === 'PageUp') toTop();
   else if (k === 'm' || k === 'M') setSetting('mirror', !st.mirror);
-  else if (stage.phase !== 'paused') return false; // everything below is ignored while scrolling
+  else if (stage.phase !== 'paused' || stage.busy) return false; // everything below is ignored while scrolling
+  else if (k === 'Enter') flow(() => finishVideo('done'));
+  else if (k === 'n' || k === 'N') flow(() => finishVideo('skip'));
+  else if (k === 'u' || k === 'U') flow(undoLast);
+  else if (k === 't' || k === 'T') flow(anotherTake);
   else if (/^[1-9]$/.test(k)) open({ number: Number(k) }).catch(() => {});
   else if (k === 'ArrowRight') api('/api/next', {});
   else if (k === 'ArrowLeft') {
