@@ -16,7 +16,6 @@ You implement ONE task per session. Tasks are GitHub issues in `vestival/telepro
 - Errors thrown by actions are `{code: "unknown_id"|"bad_request", detail}`; the HTTP layer maps them to 404/400. The MCP shim never holds state.
 - Tests: `node --test`, files `test/*.test.js`, use a temp `TELEPROMPTER_HOME` and `test/fixtures/scripts` as script dir, port 0 for servers. Every new non-trivial function gets a test in the same task. Parser changes must keep `npm run golden` diff-free unless the task says otherwise.
 - UI: single static page in `ui/`, Spanish labels, dark theme, no framework. Keyboard and voice tables in spec 7.1/7.2 are the contract.
-- Do not touch `prototype/` except in T16.
 - Do not edit `claude_desktop_config.json` or anything outside the repo and `~/.teleprompter`.
 
 ## Commands

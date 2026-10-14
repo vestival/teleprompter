@@ -81,5 +81,3 @@ Enter, N, U, T, arrows and digits are ignored while the text is scrolling, so a 
 npm test                # node --test
 npm run golden          # regenerate the parser golden file (review the diff)
 ```
-
-`prototype/` is the throwaway v0 and is deleted in T16.

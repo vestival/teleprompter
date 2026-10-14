@@ -24,8 +24,8 @@ Local macOS teleprompter that serves video scripts one by one as a priority queu
 
 | Option | MCP server | Local web UI | Install | Verdict |
 |---|---|---|---|---|
-| Node 22+ (ESM JS, `node --test`, `node:http`) | `@modelcontextprotocol/sdk` stdio, reference impl, best docs | stdlib `http` + static HTML (prototype already HTML/JS) | Node 26 present (`/opt/homebrew/bin/node`), `npm i` | **Chosen** |
-| Python | `mcp` package needs 3.10+; system has 3.9.6 → extra interpreter install | stdlib ok (prototype) | brittle venv story for Claude Desktop | No |
+| Node 22+ (ESM JS, `node --test`, `node:http`) | `@modelcontextprotocol/sdk` stdio, reference impl, best docs | stdlib `http` + static HTML (the v0 page was already HTML/JS) | Node 26 present (`/opt/homebrew/bin/node`), `npm i` | **Chosen** |
+| Python | `mcp` package needs 3.10+; system has 3.9.6 → extra interpreter install | stdlib ok (the v0) | brittle venv story for Claude Desktop | No |
 | Swift menubar | hand-rolled MCP JSON-RPC, Xcode build, two languages (Swift + web) | WKWebView | heaviest for Sonnet | No |
 | Bun/TS | fine, but adds a compile/runtime variant Claude Desktop must find | same | one more thing to break | No |
 
@@ -131,7 +131,7 @@ Rules (locked):
 | POST `/api/undo` | | `{undone: action, current}` |
 | POST `/api/note` | `{id?, text}` | `{video}` |
 | POST `/api/take` | `{id?}` | `{video}` (takes+1) |
-| POST `/api/priority` | `{ids:[...]}` | `{queue}`; 400 with `{unknown:[...]}` if any id unknown |
+| POST `/api/priority` | `{ids:[...], ignoreUnknown?: bool}` | `{queue}` (+ `ignored:[...]` when `ignoreUnknown`); 400 with `{unknown:[...]}` if any id unknown and not ignoring |
 | POST `/api/rescan` | | `{videos, duplicates, missing, added}` |
 | GET/PUT `/api/settings` | settings object | settings |
 | POST `/api/quit` | | `{ok:true}` then exit |
@@ -166,7 +166,7 @@ Output `{ "videos": [VideoSummary], "current": "SER-01" }`; `position` is set fo
 
 ## 7. UI behaviour
 
-Two screens in one page (`ui/index.html`), dark theme, Spanish labels, from the prototype.
+Two screens in one page (`ui/index.html`), dark theme, Spanish labels.
 
 **Lista**: tabs `Cola` / `Hechos` / `Saltados`. Queue rows: position, id, title, takes badge; first row highlighted as "Siguiente". Click → stage. Rows in Hechos/Saltados show a `Reabrir` button.
 
@@ -217,7 +217,7 @@ Unknown or unsafe-while-scrolling → `null`, shown dimmed in the bar. Recognize
 
 ## 8. Launch / install
 
-- Dev/CLI: `npm install`, `npm start` (daemon foreground), `npm test`. `node bin/teleprompter.js check` prints the parsed list (like the prototype `--check`).
+- Dev/CLI: `npm install`, `npm start` (daemon foreground), `npm test`. `node bin/teleprompter.js check` prints the parsed list.
 - Double-click: `Teleprompter.command` (repo root, `chmod +x`, `#!/bin/zsh`, `cd "$(dirname "$0")" && exec node bin/teleprompter.js start --open`). `start` = ensureDaemon + `open http://127.0.0.1:8765`.
 - Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
@@ -271,7 +271,7 @@ Rules:
 4. State in `~/.teleprompter/state.json`, version 1 schema of 4.2, atomic rename writes, reconcile never deletes.
 5. Priority = explicit `order` list; unranked follow in scan order.
 6. MCP tool names/schemas of section 6. HTTP routes of section 5.
-7. Keyboard and voice tables of 7.1/7.2; while scrolling only pause/speed/font/guide/top/mirror are accepted.
+7. Keyboard and voice tables of 7.1/7.2. While scrolling the keyboard accepts pause/speed/font/guide/top/mirror; voice accepts only pause and speed.
 8. UI is one static HTML page, no framework, Spanish labels, dark theme.
 9. No GitHub Actions; tests run locally.
 10. `prototype/` stays until the UI milestone closes, then is deleted (T16).
