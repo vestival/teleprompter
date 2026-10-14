@@ -119,5 +119,5 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
     };
   }
 
-  return { load, save, reconcile, queue, queueIds, current, summary, video, status, get state() { return state; }, warnings };
+  return { now, load, save, reconcile, queue, queueIds, current, summary, video, status, get state() { return state; }, warnings };
 }
