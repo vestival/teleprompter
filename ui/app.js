@@ -1,10 +1,11 @@
 // List view, prompter stage and voice control (spec 7).
 import { parseCommand } from '/commands.js';
+import { filterVideos } from '/filters.js';
 
 const $ = (s) => document.querySelector(s);
 const EMPTY = { queue: 'La cola está vacía.', done: 'Todavía no hay vídeos grabados.', skipped: 'No hay vídeos saltados.' };
 
-const app = { tab: 'queue', filter: '', wpm: 150, queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
+const app = { tab: 'queue', filter: '', category: '', categories: ['SUSE', 'AIUS', 'Other'], wpm: 150, queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
 const stage = { phase: 'paused', last: 0, acc: 0, timer: null, busy: false, blocks: '', reported: false, shownId: null, elapsed: 0, cues: [], cueIdx: -1, fromTop: true, shownSec: -1 }; // phase: paused | counting | playing
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -15,6 +16,7 @@ const store = {
 };
 const savedScroll = store.get('tp.scroll', {}); // video id -> fraction of the script already read
 app.wpm = store.get('tp.wpm', 150);
+app.category = store.get('tp.cat', '');
 
 async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -29,15 +31,36 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
+// --- categories: one selection shared by the queue and the sidebar ---
+const categoryTag = (v) => el('span', { className: `badge cat cat-${String(v.category).toLowerCase()}`, textContent: v.category ?? 'Other' });
+function setCategory(cat) {
+  app.category = cat;
+  store.set('tp.cat', cat);
+  renderCatBars();
+  render();
+  renderSide();
+}
+function renderCatBars() {
+  for (const bar of [$('#cat-filter'), $('#side-filter')]) {
+    bar.replaceChildren(...['', ...app.categories].map((c) => el('button', {
+      type: 'button',
+      className: c === app.category ? 'on' : '',
+      textContent: c === '' ? 'Todas' : c,
+      onclick: () => setCategory(c),
+    })));
+  }
+}
+
 function render() {
-  const q = app.filter.trim().toLowerCase();
-  const rows = q ? app.rows.filter((v) => v.id.toLowerCase().includes(q) || (v.title ?? '').toLowerCase().includes(q)) : app.rows;
+  const rows = filterVideos(app.rows, { category: app.category, query: app.filter });
+  const filtered = app.filter.trim() !== '' || app.category !== '';
   $('#rows').replaceChildren(...rows.map((v, i) => {
     const first = app.tab === 'queue' && v.position === 1;
     const row = el('li', { className: `row${first ? ' next' : ''}` },
       el('span', { className: 'pos', textContent: app.tab === 'queue' ? v.position : i + 1 }),
       el('span', { className: 'id', textContent: v.id }),
-      el('span', { className: 'title', textContent: v.title ?? '(sin script)' }));
+      el('span', { className: 'title', textContent: v.title ?? '(sin script)' }),
+      categoryTag(v));
     if (first) row.append(el('span', { className: 'badge next', textContent: 'Siguiente' }));
     if (v.words > 0) row.append(el('span', { className: 'badge eta', title: 'Estimado por nº de palabras', textContent: `~${Math.max(1, Math.round(v.words / app.wpm))} min` }));
     if (v.takes > 0) row.append(el('span', { className: 'badge', textContent: `${v.takes} ${v.takes === 1 ? 'toma' : 'tomas'}` }));
@@ -48,7 +71,7 @@ function render() {
     return row;
   }));
   $('#empty').hidden = rows.length > 0;
-  $('#empty').textContent = q ? 'Ningún vídeo coincide con la búsqueda.' : EMPTY[app.tab];
+  $('#empty').textContent = filtered ? 'Ningún vídeo coincide con el filtro.' : EMPTY[app.tab];
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === app.tab));
 }
 
@@ -56,6 +79,7 @@ async function refresh() {
   const [status, queue] = await Promise.all([api('/api/status'), api('/api/queue')]);
   app.queue = queue.queue;
   app.current = queue.current;
+  if (status.categories) { app.categories = status.categories; renderCatBars(); }
   app.rows = app.tab === 'queue' ? queue.queue : (await api(`/api/queue?include=${app.tab}`)).queue;
   $('#n-queue').textContent = status.queueLength;
   $('#n-done').textContent = status.done;
@@ -154,8 +178,8 @@ function updateClock(dt) {
 // --- queue sidebar while recording ---
 function renderSide() {
   if ($('#stage').classList.contains('side-open')) {
-    $('#side-rows').replaceChildren(...app.queue.map((v) => {
-      const li = el('li', { className: v.id === app.current ? 'current' : '' }, el('span', { className: 'sid', textContent: v.id }), el('span', { textContent: v.title ?? '' }));
+    $('#side-rows').replaceChildren(...filterVideos(app.queue, { category: app.category }).map((v) => {
+      const li = el('li', { className: v.id === app.current ? 'current' : '' }, el('span', { className: 'sid', textContent: v.id }), el('span', { textContent: v.title ?? '' }), categoryTag(v));
       li.onclick = () => { if (stage.phase === 'paused' && !stage.busy) open({ id: v.id }).catch(() => {}); };
       return li;
     }));
@@ -445,5 +469,6 @@ events.onerror = () => { $('#offline').hidden = false; };
 
 await api('/api/settings').then((st) => Object.assign(app.settings, st)).catch(() => {});
 applySettings();
+renderCatBars();
 toggleSide(store.get('tp.side', false));
 refresh();

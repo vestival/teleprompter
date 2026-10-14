@@ -187,3 +187,18 @@ test('upload_scripts uploads from a path byte for byte and verifies sha256; refu
     await call('archive_script', { file: 'up-one.md' });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('category shows in list_queue, get_status and list_scripts (fixtures are sra- files, so SUSE)', async () => {
+  const q = (await call('list_queue')).json.videos;
+  assert.ok(q.length > 0 && q.every((v) => v.category === 'SUSE'));
+  const st = (await call('get_status')).json;
+  assert.equal(st.current.category, 'SUSE');
+  assert.deepEqual(st.categories, ['SUSE', 'AIUS', 'Other']);
+  assert.equal(st.queueByCategory.SUSE, st.queueLength);
+  const files = (await call('list_scripts')).json.files;
+  assert.ok(files.every((f) => f.videos.every((v) => v.category === 'SUSE')));
+  const w = await call('write_script', { file: 'aius-mcp.md', content: '## AM-1. Via tool\n\n> "hello"\n' });
+  assert.equal(w.json.videos[0].category, 'AIUS');
+  assert.equal((await call('list_queue')).json.videos.find((v) => v.id === 'AM-1').category, 'AIUS');
+  await call('archive_script', { file: 'aius-mcp.md' });
+});

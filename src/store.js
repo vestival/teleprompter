@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { CATEGORIES, categoryOf } from './categories.js';
 
 const emptyState = () => ({
   version: 1,
@@ -114,6 +115,7 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
       takes: e.takes,
       notes: e.notes,
       position: pos === -1 ? null : pos + 1,
+      category: categoryOf(v?.file),
       words: v ? v.blocks.reduce((n, b) => n + (b.t === 'say' ? b.text.split(/\s+/).filter(Boolean).length : 0), 0) : 0,
       missing: !v,
     };
@@ -144,6 +146,8 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
       scriptDirs,
       uiClients,
       lastScan,
+      categories: CATEGORIES,
+      queueByCategory: queueIds().reduce((n, id) => ({ ...n, [categoryOf(scanned.get(id)?.file)]: (n[categoryOf(scanned.get(id)?.file)] ?? 0) + 1 }), {}),
       watching,
       lastRescanAt,
       lastExternalStateReloadAt,

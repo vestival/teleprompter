@@ -293,3 +293,4 @@ The daemon runs on nuc02 (k3s) at https://teleprompter.vestival.es; the Mac only
 10. `prototype/` stays until the UI milestone closes, then is deleted (T16).
 11. Editing channels for Cowork: MCP via a `.mcpb` Desktop Extension, plus file watchers on `scriptDirs` and `state.json` (section 12). No other writer, no network exposure beyond 127.0.0.1.
 12. Deployment on nuc02 behind Authentik (section 13) supersedes the 127.0.0.1-only part of decision 11: remote exposure is allowed only through the Authentik-protected ingress; the local daemon still binds 127.0.0.1.
+13. Categories are derived from the script file name prefix by `src/categories.js` (`sra-`/`rancher-`/`suse-` -> SUSE, `aius-` -> AIUS, else Other); never stored in the script files or in state. `VideoSummary` and the per-video entries of `list_scripts`/`write_script` carry `category`; `get_status` adds `categories` and `queueByCategory`.

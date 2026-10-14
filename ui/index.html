@@ -17,13 +17,14 @@
       <button data-tab="skipped">Saltados <span id="n-skipped">0</span></button>
     </nav>
   </header>
+  <div id="cat-filter" class="catbar"></div>
   <input id="search" type="search" placeholder="Buscar por id o título  ( / )" autocomplete="off">
   <ul id="rows"></ul>
   <p id="empty" hidden></p>
 </main>
 <section id="stage" hidden>
   <div id="stage-bar"><button id="b-back" type="button">← Lista (Esc)</button><span id="stage-title"></span><span id="stage-meta"></span></div>
-  <aside id="side" hidden><ul id="side-rows"></ul></aside>
+  <aside id="side" hidden><div id="side-filter" class="catbar"></div><ul id="side-rows"></ul></aside>
   <details id="notes" hidden><summary></summary><ul id="notes-list"></ul></details>
   <div id="toast" hidden></div>
   <div id="scroller"><div id="text"></div></div>

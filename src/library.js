@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ActionError } from './actions.js';
+import { categoryOf } from './categories.js';
 import { parseFile, parserName } from './parser/index.js';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.md$/;
@@ -22,6 +23,7 @@ const videosIn = (path, text) => {
     id: v.id,
     title: v.title,
     say: v.blocks.filter((b) => b.t === 'say').length,
+    category: categoryOf(v.file),
     idSource: demo ? 'filename rule: a file named *demo-video-script* is always CMP-01 (src/parser/demo-script.js)' : `heading "## ${v.id}. ..." at line ${v.line}`,
   }));
 };

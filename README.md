@@ -87,6 +87,10 @@ Override the folder with `TELEPROMPTER_HOME` and the port with `TELEPROMPTER_POR
 
 **Script format.** A video starts at a heading `## ID. Title` or `### ID. Title` (e.g. `CMP-02`, `L1`). Spoken text is the `> "..."` quote lines; `**0:00**` lines and sub-headings show as small cues. Entries without spoken lines are ignored. The same ID in two files: the file with the greater name wins. The long demo file is handled as `CMP-01`. With the current script folder the parser finds 24 videos and 0 duplicates.
 
+## Categories
+
+Each video has a category derived from its script's **file name prefix** (no field in the files): `sra-`, `rancher-`, `suse-` are SUSE; `aius-` is AIUS; anything else is Other. The mapping lives in one place, `src/categories.js`: a new prefix is one line in `PREFIXES`. The category is returned per video by `list_scripts`, `list_queue`, `write_script`, `get_status` (`current.category`, plus `categories` and `queueByCategory`), and shown as a small tag in the queue and the sidebar, with an All / SUSE / AIUS / Other filter in both (one shared selection, remembered in the browser).
+
 ## Keys (prompter)
 
 | Key | Action |

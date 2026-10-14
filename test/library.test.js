@@ -75,3 +75,23 @@ test('write returns bytes + sha256 of the stored file and where each id came fro
   assert.match(demo.json.videos[0].idSource, /filename rule/);
   assert.equal((await call('GET', '/api/scripts')).json.files.find((f) => f.file === 'provenance.md').sha256, r.json.sha256);
 });
+
+test('category comes from the file name prefix: per video in list_scripts, the queue and the status counts', async () => {
+  const body = (id) => `## ${id}. Video ${id}\n\n> "text ${id}"\n`;
+  await call('PUT', '/api/scripts/aius-light.md', { content: body('AI-1') });
+  await call('PUT', '/api/scripts/rancher-topics.md', { content: body('RA-1') });
+  await call('PUT', '/api/scripts/weekly.md', { content: body('WK-1') });
+  const files = (await call('GET', '/api/scripts')).json.files;
+  const cat = (f) => files.find((x) => x.file === f).videos[0].category;
+  assert.deepEqual([cat('aius-light.md'), cat('rancher-topics.md'), cat('weekly.md')], ['AIUS', 'SUSE', 'Other']);
+  const byId = Object.fromEntries((await call('GET', '/api/queue')).json.queue.map((v) => [v.id, v.category]));
+  assert.deepEqual([byId['AI-1'], byId['RA-1'], byId['WK-1']], ['AIUS', 'SUSE', 'Other']);
+  const status = (await call('GET', '/api/status')).json;
+  assert.deepEqual(status.categories, ['SUSE', 'AIUS', 'Other']);
+  assert.equal(status.queueByCategory.AIUS, 1);
+  assert.equal(status.queueByCategory.SUSE, 1);
+  assert.ok(status.queueByCategory.Other >= 1);
+  const put = await call('PUT', '/api/scripts/suse-new.md', { content: body('SU-1') });
+  assert.equal(put.json.videos[0].category, 'SUSE'); // write_script reports it too
+  assert.equal((await call('GET', '/api/video/SU-1')).json.category, 'SUSE');
+});
