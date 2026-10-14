@@ -1,0 +1,27 @@
+:root { --bg: #0b0f14; --panel: #111827; --line: #1f2937; --fg: #f3f4f6; --dim: #6b7280; --acc: #30ba78; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font: 16px/1.4 -apple-system, system-ui, sans-serif; }
+[hidden] { display: none !important; }
+#offline { position: fixed; top: 0; left: 0; right: 0; background: #b91c1c; color: #fff; text-align: center; padding: 6px; z-index: 10; }
+#list { max-width: 900px; margin: 0 auto; padding: 24px 16px 64px; }
+header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+#tabs { display: flex; gap: 8px; }
+#tabs button { background: var(--panel); color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+#tabs button.on { color: var(--fg); border-color: var(--acc); }
+#tabs span { color: var(--acc); margin-left: 4px; font-variant-numeric: tabular-nums; }
+#rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 12px; padding: 14px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 18px; }
+.row:hover { background: var(--panel); }
+.row.next { background: #0f2a1f; border-left: 3px solid var(--acc); }
+.pos { color: var(--acc); min-width: 2em; font-variant-numeric: tabular-nums; }
+.id { color: var(--dim); min-width: 5em; font-size: 14px; }
+.title { flex: 1; }
+.badge { font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.badge.next { color: var(--acc); border-color: var(--acc); }
+.reopen { background: var(--line); color: var(--fg); border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+#empty { color: var(--dim); padding: 24px 12px; }
+#stage { padding: 24px; }
+#stage h2 { font-size: 28px; }
+.hint { color: var(--dim); font-size: 14px; }
+@media (max-width: 600px) { .row { font-size: 16px; flex-wrap: wrap; } }

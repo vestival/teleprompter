@@ -37,6 +37,19 @@ test('POST /api/done marks current done and moves to the next', async () => {
   assert.equal((await get('/api/queue')).queue.length, 24);
 });
 
+test('GET /api/queue?include= lists done and skipped videos', async () => {
+  await post('/api/done', { id: 'CMP-02' });
+  await post('/api/skip', { id: 'CMP-03' });
+  assert.deepEqual((await get('/api/queue?include=done')).queue.map((v) => v.id), ['CMP-02']);
+  assert.deepEqual((await get('/api/queue?include=skipped')).queue.map((v) => v.id), ['CMP-03']);
+  const all = (await get('/api/queue?include=all')).queue;
+  assert.equal(all.length, 24);
+  assert.equal(all.at(-1).id, 'CMP-03');
+  await post('/api/undo');
+  await post('/api/undo');
+  assert.equal((await get('/api/queue')).queue.length, 24);
+});
+
 test('POST /api/priority with an unknown id -> 400 {unknown}', async () => {
   const r = await post('/api/priority', { ids: ['SER-01', 'NOPE-9'] });
   assert.equal(r.status, 400);

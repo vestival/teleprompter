@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teleprompter</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="offline" hidden>sin conexión · reintentando…</div>
+<main id="list">
+  <header>
+    <h1>Teleprompter</h1>
+    <nav id="tabs">
+      <button data-tab="queue" class="on">Cola <span id="n-queue">0</span></button>
+      <button data-tab="done">Hechos <span id="n-done">0</span></button>
+      <button data-tab="skipped">Saltados <span id="n-skipped">0</span></button>
+    </nav>
+  </header>
+  <ul id="rows"></ul>
+  <p id="empty" hidden></p>
+</main>
+<section id="stage" hidden>
+  <h2 id="stage-title"></h2>
+  <p class="hint">Esc: lista · ← →: anterior / siguiente</p>
+</section>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
