@@ -268,6 +268,17 @@ Rules:
 - Never rescan or change `current` while the prompter is playing; queue the rescan and apply on pause.
 - `get_status` reports `{ watching: bool, lastRescanAt, lastExternalStateReloadAt }` so Cowork can confirm its edit landed.
 
+## 13. Remote deployment on nuc02 (added 2026-10-14)
+
+The daemon runs on nuc02 (k3s) at https://teleprompter.vestival.es; the Mac only runs the thin MCP shim and a browser.
+
+- **Cluster:** namespace `teleprompter`, Deployment (1 replica, `Recreate`, pinned to nuc02), 256 Mi `local-path` PVC mounted at `/data` (`state.json`, `config.json`, `scripts/`), Service `teleprompter-svc`:80 -> 8765, image `nuc02:30500/teleprompter:<git sha>` built by `scripts/deploy-nuc02.sh` (buildkit on nuc02). Manifests: `deploy/k8s/teleprompter.yaml`. Container env: `TELEPROMPTER_HOME=/data`, `TELEPROMPTER_SCRIPT_DIRS=/data/scripts`, `TELEPROMPTER_HOST=0.0.0.0`.
+- **Edge:** Cloudflare Tunnel host `teleprompter.vestival.es` (added to `finance tracker/helm/cloudflared/values.yaml`; always `helm upgrade ... -f values.yaml --force-conflicts`, the chart keeps no defaults and the live ConfigMap had drifted: `yt` was only patched in by hand) and DNS by `cloudflared tunnel route dns nuc02-tunnel teleprompter.vestival.es`. Traefik Ingress with the `authentik-forwardauth` middleware.
+- **Auth:** Authentik proxy provider `teleprompter.vestival.es forward-auth` (forward_single, intercept header auth) + application `teleprompter`, attached to the embedded outpost. Providers created from the ORM need `set_oauth_defaults()` (grant types), otherwise Basic auth fails with "Invalid grant_type for provider". Browsers log in through Authentik. The MCP shim uses HTTP Basic with the service account `svc-teleprompter-mcp` and its app-password token `teleprompter-mcp-app-password` (non-expiring); rotate by deleting that Token in Authentik and creating a new one.
+- **Shim remote mode:** `~/.teleprompter/config.json` `{ "remote": { "url", "user", "token" } }` (mode 600; or env `TELEPROMPTER_URL/USER/TOKEN`). In remote mode the shim never starts a local daemon, sends `Authorization: Basic`, maps a redirect to `auth_required` and network errors to `remote_unreachable`, and opens the local browser after `open_video`/`next_video` when no prompter page is connected. CLI: `teleprompter remote set <url> <user>` (token from `$TELEPROMPTER_TOKEN`), `remote unset|status`.
+- **Script library:** scripts are server-side data, edited through `PUT/GET/DELETE /api/scripts/:file` and the tools `list_scripts`, `get_script`, `write_script`, `archive_script` (soft delete into `_archive/`). Cowork creates and edits videos with these; there is no Mac-to-server sync. Extra tools: `add_take`, `get_settings`, `update_settings` (19 tools in total).
+- **Limits:** anything inside the cluster can reach the Service without Authentik (no NetworkPolicy); the volume is not backed up beyond the node disk.
+
 ## 11. Locked decisions (do not reopen)
 
 1. Node 22+ ESM plain JS, deps only `@modelcontextprotocol/sdk` + `zod`, tests `node --test`.
@@ -281,3 +292,4 @@ Rules:
 9. No GitHub Actions; tests run locally.
 10. `prototype/` stays until the UI milestone closes, then is deleted (T16).
 11. Editing channels for Cowork: MCP via a `.mcpb` Desktop Extension, plus file watchers on `scriptDirs` and `state.json` (section 12). No other writer, no network exposure beyond 127.0.0.1.
+12. Deployment on nuc02 behind Authentik (section 13) supersedes the 127.0.0.1-only part of decision 11: remote exposure is allowed only through the Authentik-protected ingress; the local daemon still binds 127.0.0.1.

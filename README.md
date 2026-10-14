@@ -22,6 +22,19 @@ node bin/teleprompter.js stop     # stop the daemon
 node bin/teleprompter.js check    # parse the real scripts and list the videos
 ```
 
+## Deployed on nuc02 (current setup)
+
+The prompter runs at **https://teleprompter.vestival.es** (Authentik login in the browser). Claude Desktop and Cowork reach it through the MCP shim, which talks to that URL with a service-account token stored in `~/.teleprompter/config.json`.
+
+```bash
+node bin/teleprompter.js remote status                              # is the server reachable and are the credentials accepted
+TELEPROMPTER_TOKEN=... node bin/teleprompter.js remote set https://teleprompter.vestival.es svc-teleprompter-mcp
+node bin/teleprompter.js remote unset                               # back to the local daemon
+./scripts/deploy-nuc02.sh                                           # build, push and roll out a new version
+```
+
+Scripts live on the server. Claude (Cowork) creates and edits them with `write_script`, `get_script`, `list_scripts`, `archive_script`; there is no folder to sync. Details, rotation of the token and the infra pieces (tunnel, DNS, Authentik) are in spec section 13. The sections below describe the local mode, still available when `remote` is not set.
+
 ## Start at login
 
 ```bash
@@ -54,7 +67,7 @@ Caveats: the daemon started by the extension runs the code of the installed exte
 
 The MCP process is a thin shim; it starts the daemon on first use, so you do not need the prompter open first.
 
-Tools (12): `get_status`, `list_queue`, `open_video`, `next_video`, `rescan_scripts`, `mark_done`, `mark_skipped`, `reopen`, `undo`, `add_note`, `set_priority`, `import_priority` (paste a CSV/JSON list of ids, e.g. a Sheet export; ids without a script are ignored and reported).
+Tools (19, see the list in the manifest): `get_status`, `list_queue`, `open_video`, `next_video`, `rescan_scripts`, `mark_done`, `mark_skipped`, `reopen`, `undo`, `add_note`, `set_priority`, `import_priority` (paste a CSV/JSON list of ids, e.g. a Sheet export; ids without a script are ignored and reported).
 
 ## Where things live
 
