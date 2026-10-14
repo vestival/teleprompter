@@ -25,7 +25,7 @@ const readBody = (req) => new Promise((resolve, reject) => {
   });
 });
 
-export async function startServer({ port, home = defaultHome(), scriptDirs, open } = {}) {
+export async function startServer({ port, host = process.env.TELEPROMPTER_HOST ?? '127.0.0.1', home = defaultHome(), scriptDirs, open } = {}) {
   const cfg = loadConfig(home);
   port ??= cfg.port;
   scriptDirs ??= cfg.scriptDirs;
@@ -73,7 +73,7 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
     if (!playing) flush();
     return { ok: true, playing };
   };
-  const ctx = { store, status, uiClients, rescan, setPlaying, version };
+  const ctx = { store, status, uiClients, rescan, setPlaying, libraryDir: scriptDirs[0], version };
 
   const broadcast = (name, data) => {
     for (const res of clients) res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -110,7 +110,7 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
         if (r.mutated) {
           broadcast('state', status());
           if (r.event) {
-            if (open && uiClients() === 0) open(`http://127.0.0.1:${server.address().port}`);
+            if (open && r.event.name === 'open' && uiClients() === 0) open(`http://127.0.0.1:${server.address().port}`);
             broadcast(r.event.name, r.event.data);
           }
         }
@@ -152,14 +152,14 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, '127.0.0.1', resolve);
+    server.listen(port, host, resolve);
   });
   return { server, port: server.address().port, store, close };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const d = await startServer({ open: (url) => execFile('open', [url], () => {}) });
+    const d = await startServer({ open: process.platform === 'darwin' ? (url) => execFile('open', [url], () => {}) : undefined });
     d.server.on('close', () => process.exit(0));
     console.log(`Teleprompter: http://127.0.0.1:${d.port}`);
   } catch (err) {

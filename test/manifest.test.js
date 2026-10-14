@@ -6,7 +6,7 @@ test('extension manifest lists exactly the tools bin/mcp.js registers', () => {
   const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'));
   const registered = [...readFileSync('bin/mcp.js', 'utf8').matchAll(/^tool\('([a-z_]+)'/gm)].map((m) => m[1]).sort();
   assert.deepEqual(manifest.tools.map((t) => t.name).sort(), registered);
-  assert.equal(registered.length, 12);
+  assert.equal(registered.length, 19);
 });
 
 test('manifest entry point exists in the repo layout', () => {

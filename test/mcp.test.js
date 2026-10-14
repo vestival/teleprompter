@@ -28,9 +28,9 @@ const call = async (name, args = {}) => {
   return { isError: !!r.isError, json: JSON.parse(r.content[0].text) };
 };
 
-test('listTools returns the 12 tools', async () => {
+test('listTools returns the 19 tools', async () => {
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ['add_note', 'get_status', 'import_priority', 'list_queue', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo']);
+  assert.deepEqual(names, ['add_note', 'add_take', 'archive_script', 'get_script', 'get_settings', 'get_status', 'import_priority', 'list_queue', 'list_scripts', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo', 'update_settings', 'write_script']);
 });
 
 test('get_status reports the 24 queued videos', async () => {
@@ -130,4 +130,25 @@ test('the shim restarts a daemon that died after the shim started (e.g. stop, cr
     await fetch(`http://127.0.0.1:${port}/api/quit`, { method: 'POST' }).catch(() => {});
     await c2.close();
   }
+});
+
+test('script tools: write_script creates videos, list/get read them, archive removes them', async () => {
+  const w = await call('write_script', { file: 'cowork.md', content: '## CW-1. From Cowork\n\n> "hello from the tool"\n' });
+  assert.equal(w.isError, false);
+  assert.deepEqual(w.json.videos.map((v) => v.id), ['CW-1']);
+  assert.ok((await call('list_queue')).json.videos.some((v) => v.id === 'CW-1'));
+  assert.equal((await call('list_scripts')).json.files.find((f) => f.file === 'cowork.md').videos[0].id, 'CW-1');
+  assert.match((await call('get_script', { file: 'cowork.md' })).json.content, /hello from the tool/);
+  assert.equal((await call('write_script', { file: '../x.md', content: 'a' })).isError, true);
+  assert.equal((await call('archive_script', { file: 'cowork.md' })).isError, false);
+  assert.ok(!(await call('list_queue')).json.videos.some((v) => v.id === 'CW-1'));
+});
+
+test('settings and take tools', async () => {
+  assert.equal((await call('update_settings', { speed: 77 })).json.speed, 77);
+  assert.equal((await call('get_settings')).json.speed, 77);
+  assert.equal((await call('update_settings', { speed: 9999 })).isError, true);
+  await call('update_settings', { speed: 40 });
+  assert.equal((await call('add_take', { id: 'CMP-02' })).json.video.takes, 1);
+  await call('undo');
 });

@@ -1,0 +1,64 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startServer } from '../src/server.js';
+
+let d, base, dir;
+before(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'tp-lib-'));
+  d = await startServer({ port: 0, home: mkdtempSync(join(tmpdir(), 'tp-libh-')), scriptDirs: [dir] });
+  base = `http://127.0.0.1:${d.port}`;
+});
+after(() => d.close());
+
+const call = async (method, path, body) => {
+  const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  return { status: r.status, json: await r.json() };
+};
+const SCRIPT = '## NEW-1. First\n\n**0:00**\n\n> "hello there"\n\n## NEW-2. Second\n\n> "second video"\n';
+
+test('starts empty; write_script creates videos and returns what it parsed', async () => {
+  assert.equal((await call('GET', '/api/queue')).json.queue.length, 0);
+  const r = await call('PUT', '/api/scripts/mine.md', { content: SCRIPT });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.created, true);
+  assert.deepEqual(r.json.videos.map((v) => v.id), ['NEW-1', 'NEW-2']);
+  assert.deepEqual((await call('GET', '/api/queue')).json.queue.map((v) => v.id), ['NEW-1', 'NEW-2']);
+  assert.equal((await call('GET', '/api/scripts')).json.files[0].file, 'mine.md');
+  assert.equal((await call('GET', '/api/scripts/mine.md')).json.content, SCRIPT);
+});
+
+test('overwriting changes the text but keeps recorded state', async () => {
+  await call('POST', '/api/done', { id: 'NEW-1' });
+  const r = await call('PUT', '/api/scripts/mine.md', { content: SCRIPT.replace('hello there', 'hello again') });
+  assert.equal(r.json.created, false);
+  assert.equal((await call('GET', '/api/video/NEW-1')).json.blocks.at(-1).text, 'hello again');
+  assert.equal((await call('GET', '/api/video/NEW-1')).json.status, 'done');
+});
+
+test('a script with no recognizable video is saved with a warning', async () => {
+  const r = await call('PUT', '/api/scripts/notes.md', { content: 'just some notes' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.videos, []);
+  assert.match(r.json.warning, /no videos found/);
+});
+
+test('bad names and empty content are rejected; unknown file is 404', async () => {
+  assert.equal((await call('PUT', '/api/scripts/..%2Fevil.md', { content: 'x' })).status, 400);
+  assert.equal((await call('PUT', '/api/scripts/noext', { content: 'x' })).status, 400);
+  assert.equal((await call('PUT', '/api/scripts/ok.md', { content: '   ' })).status, 400);
+  assert.equal((await call('GET', '/api/scripts/missing.md')).status, 404);
+  assert.equal((await call('DELETE', '/api/scripts/missing.md')).status, 404);
+});
+
+test('DELETE archives (never removes) and the videos leave the queue', async () => {
+  const r = await call('DELETE', '/api/scripts/mine.md');
+  assert.equal(r.status, 200);
+  assert.match(r.json.archivedAs, /^_archive\/.*-mine\.md$/);
+  assert.ok(!existsSync(join(dir, 'mine.md')));
+  assert.equal(readdirSync(join(dir, '_archive')).length, 1);
+  const ids = (await call('GET', '/api/queue?include=all')).json.queue.map((v) => v.id);
+  assert.ok(!ids.includes('NEW-2'));
+});

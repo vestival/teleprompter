@@ -1,5 +1,6 @@
 import { ActionError } from './actions.js';
 import * as act from './actions.js';
+import * as library from './library.js';
 
 const SETTING_RULES = {
   fontSize: (v) => Number.isFinite(v) && v >= 24 && v <= 160,
@@ -56,12 +57,22 @@ const routes = [
   ['POST', /^\/api\/take$/, (m, b, c) => ({ json: act.addTake(c.store, b), mutated: true })],
   ['POST', /^\/api\/priority$/, (m, b, c) => ({ json: act.setPriority(c.store, b), mutated: true })],
   ['POST', /^\/api\/playing$/, (m, b, c) => ({ json: c.setPlaying(b.playing === true) })],
+  ['GET', /^\/api\/scripts$/, (m, b, c) => ({ json: { dir: c.libraryDir, files: library.list(c.libraryDir) } })],
+  ['GET', /^\/api\/scripts\/([^/]+)$/, (m, b, c) => ({ json: library.read(c.libraryDir, decodeURIComponent(m[1])) })],
+  ['PUT', /^\/api\/scripts\/([^/]+)$/, (m, b, c) => {
+    const result = library.write(c.libraryDir, decodeURIComponent(m[1]), b.content);
+    return { json: { ...result, rescan: c.rescan() }, mutated: true, event: { name: 'rescan', data: {} } };
+  }],
+  ['DELETE', /^\/api\/scripts\/([^/]+)$/, (m, b, c) => {
+    const result = library.archive(c.libraryDir, decodeURIComponent(m[1]));
+    return { json: { ...result, rescan: c.rescan() }, mutated: true, event: { name: 'rescan', data: {} } };
+  }],
   ['POST', /^\/api\/rescan$/, (m, b, c) => ({ json: c.rescan(), mutated: true })],
   ['GET', /^\/api\/settings$/, (m, b, c) => ({ json: c.store.state.settings })],
   ['PUT', /^\/api\/settings$/, (m, b, c) => ({ json: putSettings(c.store, b), mutated: true })],
 ];
 
-// Pure dispatcher: req = {method, path, query}, ctx = {store, status(), uiClients(), rescan(), setPlaying(bool), version}.
+// Pure dispatcher: req = {method, path, query}, ctx = {store, status(), uiClients(), rescan(), setPlaying(bool), libraryDir, version}.
 // Returns {status, json, mutated?, event?}; /api/events, /api/quit and static files live in server.js.
 export function handle(req, body, ctx) {
   for (const [method, pattern, fn] of routes) {
