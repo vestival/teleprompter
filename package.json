@@ -12,7 +12,8 @@
     "check": "node bin/teleprompter.js check",
     "golden": "node bin/teleprompter.js golden",
     "mcp-config": "node bin/teleprompter.js mcp-config",
-    "pack": "node scripts/pack.js"
+    "pack": "node scripts/pack.js",
+    "install-desktop": "node scripts/install-desktop.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
