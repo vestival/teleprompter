@@ -22,6 +22,16 @@ node bin/teleprompter.js stop     # stop the daemon
 node bin/teleprompter.js check    # parse the real scripts and list the videos
 ```
 
+## Start at login
+
+```bash
+node bin/teleprompter.js autostart on     # LaunchAgent: the daemon starts at every login
+node bin/teleprompter.js autostart status
+node bin/teleprompter.js autostart off
+```
+
+`on` writes `~/Library/LaunchAgents/es.vestival.teleprompter.plist` and loads it (it restarts the daemon once so launchd owns it). There is no auto-restart on purpose: `stop` stays stopped, and the MCP shim starts the daemon again the next time Claude uses a tool. Without autostart the daemon is still started on demand by Claude or by `Teleprompter.command`. If you move the repo folder or change Node, run `autostart on` again.
+
 ## Install in Claude Desktop / Cowork (one click)
 
 ```bash

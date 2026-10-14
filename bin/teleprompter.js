@@ -1,19 +1,14 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { loadConfig, home } from '../src/config.js';
 import { ensureDaemon, isUp } from '../src/ensure-daemon.js';
+import * as autostart from '../src/autostart.js';
 import { scan } from '../src/parser/index.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const api = (port, path, init) => fetch(`http://127.0.0.1:${port}${path}`, init).then((r) => r.json());
-
-// process.execPath is a versioned Cellar path that breaks on `brew upgrade`; prefer the stable symlink to the same binary.
-function stableNode() {
-  const here = realpathSync(process.execPath);
-  return ['/opt/homebrew/bin/node', '/usr/local/bin/node'].find((p) => existsSync(p) && realpathSync(p) === here) ?? process.execPath;
-}
 
 const commands = {
   // Prints the claude_desktop_config.json block (spec 8) with the real node and repo paths.
@@ -21,7 +16,7 @@ const commands = {
     console.log(JSON.stringify({
       mcpServers: {
         teleprompter: {
-          command: stableNode(),
+          command: autostart.stableNode(),
           args: [`${root}bin/mcp.js`],
           env: { TELEPROMPTER_HOME: home() },
         },
@@ -33,6 +28,23 @@ const commands = {
     const r = await ensureDaemon({ port, home: home() });
     console.log(r.started ? `started on http://127.0.0.1:${port}` : `already running on http://127.0.0.1:${port}`);
     if (process.argv.includes('--open')) execFile('open', [`http://127.0.0.1:${port}`], () => {});
+  },
+  // autostart on|off|status: LaunchAgent that starts the daemon at login
+  async autostart() {
+    const sub = process.argv[3] ?? 'status';
+    const { port } = loadConfig();
+    if (sub === 'on') {
+      if (await isUp(port)) await commands.stop(); // hand the port to launchd so the managed daemon is the one running
+      await new Promise((r) => setTimeout(r, 300));
+      autostart.enable();
+      for (let i = 0; i < 25 && !(await isUp(port)); i++) await new Promise((r) => setTimeout(r, 200));
+      console.log(`autostart on (${autostart.plistPath()}); daemon ${(await isUp(port)) ? 'running' : 'NOT running, see daemon.log'}`);
+    } else if (sub === 'off') {
+      autostart.disable();
+      console.log('autostart off (the running daemon, if any, keeps running; use stop)');
+    } else {
+      console.log(`autostart: plist ${autostart.isInstalled() ? 'installed' : 'absent'}, launchd job ${autostart.isLoaded() ? 'loaded' : 'not loaded'}`);
+    }
   },
   async stop() {
     const { port } = loadConfig();
