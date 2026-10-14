@@ -21,7 +21,21 @@ h1 { font-size: 20px; font-weight: 600; margin: 0; }
 .badge.next { color: var(--acc); border-color: var(--acc); }
 .reopen { background: var(--line); color: var(--fg); border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
 #empty { color: var(--dim); padding: 24px 12px; }
-#stage { padding: 24px; }
-#stage h2 { font-size: 28px; }
-.hint { color: var(--dim); font-size: 14px; }
+#stage { position: fixed; inset: 0; background: #000; overflow: hidden; }
+#stage-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; font-size: 14px; color: var(--dim); background: linear-gradient(#000c, #0000); }
+#scroller { position: absolute; inset: 0; overflow-y: scroll; scrollbar-width: none; padding: 0 8vw; }
+#scroller::-webkit-scrollbar { display: none; }
+#scroller.mirror { transform: scaleX(-1); }
+#text { max-width: 1100px; margin: 0 auto; font-size: var(--fs, 64px); line-height: 1.35; font-weight: 600; }
+#text p { margin: 0 0 .7em; }
+#text .cue { font-size: .4em; font-weight: 400; color: var(--dim); margin: 1.2em 0 .3em; }
+#guide { position: absolute; left: 0; right: 0; top: calc(var(--guide, .42) * 100%); border-top: 2px dashed var(--acc); opacity: .4; pointer-events: none; z-index: 2; }
+#countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30vh; font-weight: 700; color: var(--acc); background: #000a; z-index: 4; }
+#end { position: absolute; left: 0; right: 0; bottom: 56px; text-align: center; font-size: 22px; color: var(--acc); z-index: 4; }
+#bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: #0b0f14ee; font-size: 14px; color: var(--dim); }
+#bottom b { color: var(--fg); font-variant-numeric: tabular-nums; }
+#bottom button { background: var(--line); color: var(--fg); border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+#bottom button.on { background: var(--acc); color: #000; }
+#bottom button:disabled { opacity: .4; cursor: default; }
+#heard { margin-left: auto; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .row { font-size: 16px; flex-wrap: wrap; } }

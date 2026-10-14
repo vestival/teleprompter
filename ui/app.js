@@ -1,8 +1,10 @@
-// List view (spec 7 "Lista"). The prompter stage is T12; here #stage only shows the title.
+// List view and prompter stage (spec 7). Hands-free done flow (listo/saltar/deshacer/toma) is T13, voice is T15.
 const $ = (s) => document.querySelector(s);
 const EMPTY = { queue: 'La cola está vacía.', done: 'Todavía no hay vídeos grabados.', skipped: 'No hay vídeos saltados.' };
 
-const app = { tab: 'queue', queue: [], rows: [], current: null };
+const app = { tab: 'queue', queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
+const stage = { phase: 'paused', last: 0, acc: 0, timer: null }; // phase: paused | counting | playing
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -56,30 +58,144 @@ const reopen = (id) => api('/api/reopen', { id });
 async function showStage(id) {
   const v = await api(`/api/video/${encodeURIComponent(id)}`);
   $('#stage-title').textContent = `${v.position ?? '·'} · ${v.id} · ${v.title ?? ''}`;
+  $('#stage-meta').textContent = `${v.takes} ${v.takes === 1 ? 'toma' : 'tomas'} · ${v.notes.length} ${v.notes.length === 1 ? 'nota' : 'notas'}`;
+  $('#text').replaceChildren(...v.blocks.map((b) => el('p', { className: b.t, textContent: b.text })));
   $('#list').hidden = true;
   $('#stage').hidden = false;
+  applySettings();
+  toTop();
 }
 function showList() {
+  pause();
   $('#stage').hidden = true;
   $('#list').hidden = false;
   refresh();
 }
+const inStage = () => !$('#stage').hidden;
+
+// --- settings: apply to the DOM at once, persist with a 500 ms debounce ---
+let saveTimer;
+let pending = {};
+function setSetting(key, value) {
+  app.settings[key] = value;
+  applySettings();
+  pending[key] = value; // keep every key changed inside the debounce window
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const body = pending;
+    pending = {};
+    api('/api/settings', body, 'PUT').catch(() => {});
+  }, 500);
+}
+function applySettings() {
+  const s = app.settings;
+  $('#text').style.setProperty('--fs', `${s.fontSize}px`);
+  $('#stage').style.setProperty('--guide', s.guideY);
+  const sc = $('#scroller');
+  sc.style.paddingTop = `${s.guideY * 100}vh`;
+  sc.style.paddingBottom = `${(1 - s.guideY) * 100}vh`; // last line stops at the reading line
+  sc.classList.toggle('mirror', s.mirror);
+  $('#b-mirror').classList.toggle('on', s.mirror);
+  $('#v-speed').textContent = s.speed;
+  $('#v-size').textContent = s.fontSize;
+  $('#v-guide').textContent = `${Math.round(s.guideY * 100)}%`;
+}
+
+// --- scrolling ---
+function toTop() {
+  pause();
+  $('#scroller').scrollTop = 0;
+  $('#end').hidden = true;
+}
+function pause() {
+  clearInterval(stage.timer);
+  stage.phase = 'paused';
+  $('#countdown').hidden = true;
+  $('#b-play').textContent = '▶ Espacio';
+  $('#b-play').classList.remove('on');
+}
+function startScroll() {
+  stage.phase = 'playing';
+  stage.last = 0;
+  stage.acc = 0;
+  $('#countdown').hidden = true;
+  $('#end').hidden = true;
+  $('#b-play').textContent = '⏸ Espacio';
+  $('#b-play').classList.add('on');
+}
+function play() {
+  const sc = $('#scroller');
+  if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) sc.scrollTop = 0; // replay from the top after the end
+  if (sc.scrollTop === 0 && app.settings.countdown > 0) {
+    let n = app.settings.countdown;
+    stage.phase = 'counting';
+    $('#end').hidden = true;
+    $('#countdown').hidden = false;
+    $('#countdown').textContent = n;
+    $('#b-play').classList.add('on');
+    stage.timer = setInterval(() => {
+      n -= 1;
+      if (n > 0) $('#countdown').textContent = n;
+      else { clearInterval(stage.timer); startScroll(); }
+    }, 1000);
+  } else startScroll();
+}
+const togglePlay = () => (stage.phase === 'paused' ? play() : pause());
+
+function tick(t) {
+  if (stage.phase === 'playing') {
+    const sc = $('#scroller');
+    if (stage.last) stage.acc += (app.settings.speed * (t - stage.last)) / 1000; // scrollTop drops sub-pixel steps, so accumulate
+    stage.last = t;
+    const px = Math.floor(stage.acc);
+    stage.acc -= px;
+    sc.scrollTop += px;
+    if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1) {
+      pause();
+      $('#end').hidden = false;
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$('#b-play').onclick = togglePlay;
+$('#b-mirror').onclick = () => setSetting('mirror', !app.settings.mirror);
 
 document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => { app.tab = b.dataset.tab; refresh(); };
 });
 
-addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Escape') showList();
-  else if (/^[1-9]$/.test(e.key)) open({ number: Number(e.key) }).catch(() => {});
-  else if (e.key === 'ArrowRight') api('/api/next', {});
-  else if (e.key === 'ArrowLeft') {
+function stageKey(e) {
+  const k = e.key;
+  const st = app.settings;
+  if (k === ' ' || k === 'PageDown') togglePlay();
+  else if (k === 'ArrowUp' && e.shiftKey) setSetting('guideY', clamp(Math.round((st.guideY - 0.02) * 100) / 100, 0.1, 0.9));
+  else if (k === 'ArrowDown' && e.shiftKey) setSetting('guideY', clamp(Math.round((st.guideY + 0.02) * 100) / 100, 0.1, 0.9));
+  else if (k === 'ArrowUp') setSetting('speed', clamp(st.speed + 5, 5, 300));
+  else if (k === 'ArrowDown') setSetting('speed', clamp(st.speed - 5, 5, 300));
+  else if (k === '+' || k === '=') setSetting('fontSize', clamp(st.fontSize + 4, 24, 160));
+  else if (k === '-') setSetting('fontSize', clamp(st.fontSize - 4, 24, 160));
+  else if (k === 'Home' || k === 'PageUp') toTop();
+  else if (k === 'm' || k === 'M') setSetting('mirror', !st.mirror);
+  else if (stage.phase !== 'paused') return false; // everything below is ignored while scrolling
+  else if (/^[1-9]$/.test(k)) open({ number: Number(k) }).catch(() => {});
+  else if (k === 'ArrowRight') api('/api/next', {});
+  else if (k === 'ArrowLeft') {
     const ids = app.queue.map((v) => v.id);
     const at = ids.indexOf(app.current);
     const prev = ids[(at <= 0 ? ids.length : at) - 1];
     if (prev) open({ id: prev });
-  }
+  } else return false;
+  return true;
+}
+
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Escape') return showList();
+  if (inStage()) {
+    if (stageKey(e)) e.preventDefault();
+  } else if (/^[1-9]$/.test(e.key)) open({ number: Number(e.key) }).catch(() => {});
 });
 
 const events = new EventSource('/api/events');
@@ -88,4 +204,6 @@ events.addEventListener('open', (e) => { app.current = JSON.parse(e.data).id; sh
 events.onopen = () => { $('#offline').hidden = true; };
 events.onerror = () => { $('#offline').hidden = false; };
 
+await api('/api/settings').then((st) => Object.assign(app.settings, st)).catch(() => {});
+applySettings();
 refresh();

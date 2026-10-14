@@ -21,8 +21,20 @@
   <p id="empty" hidden></p>
 </main>
 <section id="stage" hidden>
-  <h2 id="stage-title"></h2>
-  <p class="hint">Esc: lista · ← →: anterior / siguiente</p>
+  <div id="stage-bar"><span id="stage-title"></span><span id="stage-meta"></span></div>
+  <div id="scroller"><div id="text"></div></div>
+  <div id="guide"></div>
+  <div id="countdown" hidden></div>
+  <div id="end" hidden>Fin — Enter: listo · N: saltar</div>
+  <div id="bottom">
+    <button id="b-play" type="button">▶ Espacio</button>
+    <span>Vel <b id="v-speed"></b> (↑↓)</span>
+    <span>Tamaño <b id="v-size"></b> (+ −)</span>
+    <span>Línea <b id="v-guide"></b> (⇧↑↓)</span>
+    <button id="b-mirror" type="button">Espejo (M)</button>
+    <button id="b-mic" type="button" disabled title="Voz: llega en T15">🎤</button>
+    <span id="heard"></span>
+  </div>
 </section>
 <script type="module" src="/app.js"></script>
 </body>
