@@ -28,9 +28,9 @@ const call = async (name, args = {}) => {
   return { isError: !!r.isError, json: JSON.parse(r.content[0].text) };
 };
 
-test('listTools returns the 11 tools', async () => {
+test('listTools returns the 12 tools', async () => {
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ['add_note', 'get_status', 'list_queue', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo']);
+  assert.deepEqual(names, ['add_note', 'get_status', 'import_priority', 'list_queue', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo']);
 });
 
 test('get_status reports the 24 queued videos', async () => {
@@ -96,4 +96,17 @@ test('mark_skipped then reopen; add_note appends', async () => {
   assert.equal((await call('add_note', { id: 'CMP-02', text: 'hello' })).json.video.notes.length, 1);
   assert.equal((await call('add_note', { id: 'CMP-02', text: '   ' })).isError, true);
   assert.equal((await call('reopen', { id: 'NOPE' })).isError, true);
+});
+
+test('import_priority reorders from a CSV export and reports unknown ids', async () => {
+  const original = await firstId();
+  const csv = 'Video ID,Title\n"SER-02","x, y"\nZZ-9,gone\nSER-01,y\n';
+  const r = await call('import_priority', { text: csv, format: 'csv' });
+  assert.deepEqual(r.json.ignored, ['ZZ-9']);
+  assert.deepEqual(r.json.queue.slice(0, 2).map((v) => v.id), ['SER-02', 'SER-01']);
+  assert.equal((await call('import_priority', { text: 'not json', format: 'json' })).isError, true);
+  assert.equal((await call('import_priority', { text: 'ZZ-9', format: 'csv' })).isError, true);
+  assert.equal(await firstId(), 'SER-02');
+  await call('undo');
+  assert.equal(await firstId(), original);
 });

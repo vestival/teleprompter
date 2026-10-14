@@ -6,6 +6,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { home, loadConfig } from '../src/config.js';
 import { ensureDaemon } from '../src/ensure-daemon.js';
+import { ActionError } from '../src/actions.js';
+import { parseIds } from '../src/import-priority.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const { port } = loadConfig();
@@ -35,7 +37,13 @@ const server = new McpServer({ name: 'teleprompter', version: pkg.version });
 // tool(name, description, zodShape, (args) => [method, path, body?], mapResponse?)
 function tool(name, description, shape, request, map = (j) => j) {
   server.registerTool(name, { description, inputSchema: shape }, async (args) => {
-    const [method, path, body] = request(args);
+    let method, path, body;
+    try {
+      [method, path, body] = request(args);
+    } catch (err) {
+      if (err instanceof ActionError) return text({ error: err.code, detail: err.detail }, true);
+      throw err;
+    }
     const r = await call(method, path, body);
     if (r.isError) return r;
     return text(map(JSON.parse(r.content[0].text)));
@@ -82,6 +90,10 @@ tool('add_note', 'Add a note (1 to 2000 characters) to a video (default: the cur
 tool('set_priority', 'Set recording priority: the given video ids go first, in that order; every other video keeps its previous relative order. Unknown ids reject the whole call.',
   { ids: z.array(z.string()) },
   (args) => ['POST', '/api/priority', args]);
+
+tool('import_priority', 'Set priority from a pasted list of video ids: CSV (first column is the id, a header row is skipped) or JSON (["SER-01", ...] or [{"id": "SER-01"}, ...]). Ids that have no script are ignored and reported in `ignored`.',
+  { text: z.string(), format: z.enum(['csv', 'json']) },
+  ({ text, format }) => ['POST', '/api/priority', { ids: parseIds(text, format), ignoreUnknown: true }]);
 
 await server.connect(new StdioServerTransport());
 console.error(`teleprompter mcp ${pkg.version} ready (daemon :${port})`);

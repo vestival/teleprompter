@@ -106,15 +106,17 @@ export function addTake(store, { id } = {}) {
   return { video: store.summary(target) };
 }
 
-export function setPriority(store, { ids } = {}) {
-  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 200 || ids.some((i) => typeof i !== 'string')) throw bad('ids must be 1..200 strings');
-  const unknown = ids.filter((i) => !store.state.videos[i]);
-  if (unknown.length) throw new ActionError('unknown_id', { unknown });
-  const ranked = [...new Set(ids)];
+export function setPriority(store, { ids, ignoreUnknown = false } = {}) {
+  if (!Array.isArray(ids) || ids.some((i) => typeof i !== 'string')) throw bad('ids must be an array of strings');
+  const ignored = ids.filter((i) => !store.state.videos[i]);
+  if (ignored.length && !ignoreUnknown) throw new ActionError('unknown_id', { unknown: ignored });
+  const known = ids.filter((i) => store.state.videos[i]);
+  if (known.length < 1 || known.length > 200) throw bad('ids must contain 1..200 known videos');
+  const ranked = [...new Set(known)];
   pushUndo(store, { action: 'set_priority', id: null, before: { order: [...store.state.order] } });
   store.state.order = [...ranked, ...store.state.order.filter((i) => !ranked.includes(i))];
   store.save();
-  return { queue: store.queue() };
+  return { queue: store.queue(), ...(ignoreUnknown && { ignored }) };
 }
 
 export function undo(store) {
