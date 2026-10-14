@@ -11,8 +11,7 @@ export function home() {
   return process.env.TELEPROMPTER_HOME || join(homedir(), '.teleprompter');
 }
 
-export function paths() {
-  const h = home();
+export function paths(h = home()) {
   return {
     config: join(h, 'config.json'),
     state: join(h, 'state.json'),
@@ -21,9 +20,9 @@ export function paths() {
   };
 }
 
-export function loadConfig() {
-  const p = paths();
-  mkdirSync(home(), { recursive: true });
+export function loadConfig(h = home()) {
+  const p = paths(h);
+  mkdirSync(h, { recursive: true });
   if (!existsSync(p.config)) writeFileSync(p.config, JSON.stringify(DEFAULTS, null, 2) + '\n');
   const cfg = { ...DEFAULTS, ...JSON.parse(readFileSync(p.config, 'utf8')) };
   if (process.env.TELEPROMPTER_PORT) cfg.port = Number(process.env.TELEPROMPTER_PORT);

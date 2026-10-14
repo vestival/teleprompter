@@ -123,7 +123,7 @@ Rules (locked):
 |---|---|---|
 | GET `/api/health` | | `{ok:true, pid, version, uiClients}` |
 | GET `/api/status` | | `Status` (see 6.1 get_status) |
-| GET `/api/queue` | | `{queue:[VideoSummary], current}` |
+| GET `/api/queue[?include=queue\|done\|skipped\|all]` | | `{queue:[VideoSummary], current: id\|null}` (`include` default `queue`; other values change which videos `queue` holds; T8 maps this to `list_queue`) |
 | GET `/api/video/:id` | | `VideoSummary + blocks` |
 | POST `/api/open` | `{id}` or `{number}` | `{current: VideoSummary}` + SSE `open` |
 | POST `/api/next` | | `{current}` |
