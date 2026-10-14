@@ -28,9 +28,9 @@ const call = async (name, args = {}) => {
   return { isError: !!r.isError, json: JSON.parse(r.content[0].text) };
 };
 
-test('listTools includes the read tools', async () => {
-  const names = (await client.listTools()).tools.map((t) => t.name);
-  for (const n of ['get_status', 'list_queue', 'open_video', 'next_video', 'rescan_scripts']) assert.ok(names.includes(n), n);
+test('listTools returns the 11 tools', async () => {
+  const names = (await client.listTools()).tools.map((t) => t.name).sort();
+  assert.deepEqual(names, ['add_note', 'get_status', 'list_queue', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo']);
 });
 
 test('get_status reports the 24 queued videos', async () => {
@@ -59,4 +59,41 @@ test('next_video advances and rescan_scripts reports counts', async () => {
   const r = (await call('rescan_scripts')).json;
   assert.equal(r.videos, 24);
   assert.deepEqual(r.added, []);
+});
+
+const firstId = async () => (await call('list_queue')).json.videos[0].id;
+
+test('set_priority reorders; unknown id is an error and changes nothing; undo restores', async () => {
+  const original = await firstId();
+  const r = await call('set_priority', { ids: ['SER-01'] });
+  assert.equal(r.json.queue[0].id, 'SER-01');
+  assert.equal(await firstId(), 'SER-01');
+  const bad = await call('set_priority', { ids: ['SER-02', 'NOPE-9'] });
+  assert.equal(bad.isError, true);
+  assert.deepEqual(bad.json.unknown, ['NOPE-9']);
+  assert.equal(await firstId(), 'SER-01');
+  await call('undo');
+  assert.equal(await firstId(), original);
+});
+
+test('mark_done returns next, lands in done; undo puts it back', async () => {
+  const cur = (await call('get_status')).json.current.id;
+  const r = await call('mark_done', { note: 'good take' });
+  assert.equal(r.json.video.id, cur);
+  assert.equal(r.json.video.status, 'done');
+  assert.ok(r.json.next.id && r.json.next.id !== cur);
+  assert.deepEqual((await call('list_queue', { include: 'done' })).json.videos.map((v) => v.id), [cur]);
+  const u = await call('undo');
+  assert.equal(u.json.undone.action, 'mark_done');
+  assert.equal((await call('list_queue', { include: 'done' })).json.videos.length, 0);
+  assert.equal((await call('get_status')).json.queueLength, 24);
+});
+
+test('mark_skipped then reopen; add_note appends', async () => {
+  await call('mark_skipped', { id: 'CMP-03' });
+  assert.equal((await call('list_queue', { include: 'skipped' })).json.videos[0].id, 'CMP-03');
+  assert.equal((await call('reopen', { id: 'CMP-03' })).json.video.status, 'queued');
+  assert.equal((await call('add_note', { id: 'CMP-02', text: 'hello' })).json.video.notes.length, 1);
+  assert.equal((await call('add_note', { id: 'CMP-02', text: '   ' })).isError, true);
+  assert.equal((await call('reopen', { id: 'NOPE' })).isError, true);
 });

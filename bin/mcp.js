@@ -60,5 +60,28 @@ tool('next_video', 'Move the prompter to the next queued video (wraps to the fir
 tool('rescan_scripts', 'Re-read the script markdown files now and report added, missing and duplicate video ids.', {},
   () => ['POST', '/api/rescan']);
 
+tool('mark_done', 'Mark a video as recorded (default: the current video), optionally with a note. It leaves the queue and the prompter moves to the next one. Undoable.',
+  { id: z.string().optional(), note: z.string().optional() },
+  (args) => ['POST', '/api/done', args]);
+
+tool('mark_skipped', 'Postpone a video (default: the current video): it leaves the queue until reopened and the prompter moves to the next one. Undoable.',
+  { id: z.string().optional(), note: z.string().optional() },
+  (args) => ['POST', '/api/skip', args]);
+
+tool('reopen', 'Put a done or skipped video back in the queue, keeping its takes and notes.',
+  { id: z.string() },
+  (args) => ['POST', '/api/reopen', args]);
+
+tool('undo', 'Undo the last state change (mark_done, mark_skipped, reopen, set_priority, add_take); up to 20 steps. Notes are not undoable.', {},
+  () => ['POST', '/api/undo']);
+
+tool('add_note', 'Add a note (1 to 2000 characters) to a video (default: the current video), e.g. "take 2 is the good one".',
+  { id: z.string().optional(), text: z.string() },
+  (args) => ['POST', '/api/note', args]);
+
+tool('set_priority', 'Set recording priority: the given video ids go first, in that order; every other video keeps its previous relative order. Unknown ids reject the whole call.',
+  { ids: z.array(z.string()) },
+  (args) => ['POST', '/api/priority', args]);
+
 await server.connect(new StdioServerTransport());
 console.error(`teleprompter mcp ${pkg.version} ready (daemon :${port})`);
