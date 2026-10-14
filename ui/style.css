@@ -27,6 +27,8 @@ h1 { font-size: 20px; font-weight: 600; margin: 0; }
 #notes summary { cursor: pointer; }
 #notes ul { margin: 6px 0 2px; padding-left: 18px; color: var(--fg); }
 #toast { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 8vw; font-size: 6vh; font-weight: 700; color: var(--acc); background: #000d; z-index: 6; }
+#b-back { background: var(--line); color: var(--fg); border: 0; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+#stage-title { flex: 1; }
 #scroller { position: absolute; inset: 0; overflow-y: scroll; scrollbar-width: none; padding: 0 8vw; }
 #scroller::-webkit-scrollbar { display: none; }
 #scroller.mirror { transform: scaleX(-1); }

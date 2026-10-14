@@ -174,6 +174,7 @@ function tick(t) {
 }
 requestAnimationFrame(tick);
 
+$('#b-back').onclick = showList;
 $('#b-play').onclick = togglePlay;
 $('#b-mirror').onclick = () => setSetting('mirror', !app.settings.mirror);
 
