@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { loadConfig, home } from '../src/config.js';
@@ -7,10 +7,27 @@ import { ensureDaemon, isUp } from '../src/ensure-daemon.js';
 import { scan } from '../src/parser/index.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const TASKS = { 'mcp-config': 14 };
 const api = (port, path, init) => fetch(`http://127.0.0.1:${port}${path}`, init).then((r) => r.json());
 
+// process.execPath is a versioned Cellar path that breaks on `brew upgrade`; prefer the stable symlink to the same binary.
+function stableNode() {
+  const here = realpathSync(process.execPath);
+  return ['/opt/homebrew/bin/node', '/usr/local/bin/node'].find((p) => existsSync(p) && realpathSync(p) === here) ?? process.execPath;
+}
+
 const commands = {
+  // Prints the claude_desktop_config.json block (spec 8) with the real node and repo paths.
+  'mcp-config'() {
+    console.log(JSON.stringify({
+      mcpServers: {
+        teleprompter: {
+          command: stableNode(),
+          args: [`${root}bin/mcp.js`],
+          env: { TELEPROMPTER_HOME: home() },
+        },
+      },
+    }, null, 2));
+  },
   async start() {
     const { port } = loadConfig();
     const r = await ensureDaemon({ port, home: home() });
@@ -51,10 +68,7 @@ const commands = {
 
 const cmd = process.argv[2];
 if (cmd in commands) await commands[cmd]();
-else if (cmd in TASKS) {
-  console.error(`not implemented (T${TASKS[cmd]})`);
-  process.exit(1);
-} else {
-  console.error(`usage: teleprompter <${[...Object.keys(commands), ...Object.keys(TASKS)].join('|')}>`);
+else {
+  console.error(`usage: teleprompter <${Object.keys(commands).join('|')}>`);
   process.exit(2);
 }

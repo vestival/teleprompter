@@ -1,3 +1,85 @@
 # teleprompter
 
-Local Mac teleprompter for recording videos one by one. Claude Desktop drives it over MCP (queue, priorities, done state). Status: spec phase; `prototype/` is the throwaway v0.
+Local Mac teleprompter for recording videos one by one. It reads your video scripts (markdown), serves them as a queue ordered by priority, and **Claude Desktop (and Cowork) drive it over MCP**: set priorities, mark videos recorded, add notes, open a video.
+
+Design: [docs/superpowers/specs/2026-10-13-teleprompter-design.md](docs/superpowers/specs/2026-10-13-teleprompter-design.md). Plan and tasks: `docs/superpowers/plans/`.
+
+## Install
+
+Needs Node 22+.
+
+```bash
+npm install
+```
+
+## Launch
+
+Double-click `Teleprompter.command` (or run `npm start`). It starts the daemon in the background if it is not running and opens http://127.0.0.1:8765. A second launch says "already running". The daemon keeps running after you close the browser tab.
+
+```bash
+node bin/teleprompter.js status   # running? queue / done / skipped counts
+node bin/teleprompter.js stop     # stop the daemon
+node bin/teleprompter.js check    # parse the real scripts and list the videos
+```
+
+## Use it from Claude Desktop
+
+1. Print the config block with the real paths:
+   ```bash
+   npm run -s mcp-config
+   ```
+2. Paste it into `~/Library/Application Support/Claude/claude_desktop_config.json` (merge into `mcpServers` if you already have some) and restart Claude Desktop.
+3. Ask Claude things like "show the teleprompter queue", "put SER-01 and CMP-03 first", "mark this one as recorded", "open video 3".
+
+The MCP process is a thin shim; it starts the daemon on first use, so you do not need the prompter open first.
+
+Tools (12): `get_status`, `list_queue`, `open_video`, `next_video`, `rescan_scripts`, `mark_done`, `mark_skipped`, `reopen`, `undo`, `add_note`, `set_priority`, `import_priority` (paste a CSV/JSON list of ids, e.g. a Sheet export; ids without a script are ignored and reported).
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Config | `~/.teleprompter/config.json` (`scriptDirs`, `port`) |
+| State (queue order, done/skipped, takes, notes, settings) | `~/.teleprompter/state.json` |
+| Daemon log | `~/.teleprompter/daemon.log` |
+
+Override the folder with `TELEPROMPTER_HOME` and the port with `TELEPROMPTER_PORT`.
+
+**Change the script folders:** edit `scriptDirs` in `config.json` (a list of absolute paths; `_archive` subfolders are skipped), then run `rescan_scripts` from Claude or `POST /api/rescan`.
+
+**Script format.** A video starts at a heading `## ID. Title` or `### ID. Title` (e.g. `CMP-02`, `L1`). Spoken text is the `> "..."` quote lines; `**0:00**` lines and sub-headings show as small cues. Entries without spoken lines are ignored. The same ID in two files: the file with the greater name wins. The long demo file is handled as `CMP-01`. With the current script folder the parser finds 24 videos and 0 duplicates.
+
+## Keys (prompter)
+
+| Key | Action |
+|---|---|
+| Space / PageDown | play / pause (3-2-1 countdown from the top) |
+| ↑ / ↓ | speed ±5 |
+| + / − | font size ±4 |
+| Shift+↑ / Shift+↓ | move the reading line |
+| M | mirror |
+| Home / PageUp | back to top |
+| Enter | recorded (listo) → next video |
+| N | skip (postpone) → next video |
+| U | undo |
+| T | another take |
+| ← / → / 1–9 | previous / next / open by queue position |
+| Esc | back to the list |
+
+Enter, N, U, T, arrows and digits are ignored while the text is scrolling, so a pedal mis-press mid-take cannot close the video.
+
+## Troubleshooting
+
+- **Port busy:** another process owns 8765. `node bin/teleprompter.js status`; change `port` in `config.json` if it is not a teleprompter.
+- **Claude says the daemon is not reachable:** run `Teleprompter.command` once and read `~/.teleprompter/daemon.log`.
+- **Node not found by Claude Desktop:** the config uses the absolute node path from `npm run -s mcp-config`; re-run it after upgrading Node.
+- **State file corrupted:** it is moved to `state.json.broken-<timestamp>` and the app starts empty.
+
+## Develop
+
+```bash
+npm test                # node --test
+npm run golden          # regenerate the parser golden file (review the diff)
+```
+
+`prototype/` is the throwaway v0 and is deleted in T16.
