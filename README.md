@@ -67,7 +67,9 @@ Caveats: the daemon started by the extension runs the code of the installed exte
 
 The MCP process is a thin shim; it starts the daemon on first use, so you do not need the prompter open first.
 
-Tools (19, see the list in the manifest): `get_status`, `list_queue`, `open_video`, `next_video`, `rescan_scripts`, `mark_done`, `mark_skipped`, `reopen`, `undo`, `add_note`, `set_priority`, `import_priority` (paste a CSV/JSON list of ids, e.g. a Sheet export; ids without a script are ignored and reported).
+Tools (20, see the list in the manifest). `set_priority` and `import_priority` take `dry_run: true` to preview the resulting order; `write_script` returns bytes, sha256 and where each id came from; `upload_scripts` uploads a `.md` file or folder from this Mac byte for byte (path inside the home folder) and verifies each by sha256. Unranked videos keep their previous relative order after the ranked ones, which for a fresh library is file-name order then position in the file.
+
+Tools: `get_status`, `list_queue`, `open_video`, `next_video`, `rescan_scripts`, `mark_done`, `mark_skipped`, `reopen`, `undo`, `add_note`, `set_priority`, `import_priority` (paste a CSV/JSON list of ids, e.g. a Sheet export; ids without a script are ignored and reported).
 
 ## Where things live
 
@@ -99,8 +101,13 @@ Override the folder with `TELEPROMPTER_HOME` and the port with `TELEPROMPTER_POR
 | N | skip (postpone) → next video |
 | U | undo |
 | T | another take |
-| ← / → / 1–9 | previous / next / open by queue position |
+| ← / → (also the ⏮ ⏭ buttons) | previous / next video in the queue (ignored while scrolling) |
+| 1–9 | open by queue position |
+| Q (☰ button) | show / hide the queue sidebar; click a row to jump |
+| / (list) | search by id or title; Esc clears |
 | Esc | back to the list |
+
+Back to the list with Esc or ← Lista and the video resumes where you left it (a new take starts from the top). The bar shows a running clock and, when a script has `**m:ss**` cues, how far ahead or behind each marker you were the moment you reached it (only when you started from the top). `≈ m:ss` is the duration at the current speed; the `~N min` badges in the queue use the pace measured from the last video you opened.
 
 Enter, N, U, T, arrows and digits are ignored while the text is scrolling, so a pedal mis-press mid-take cannot close the video.
 

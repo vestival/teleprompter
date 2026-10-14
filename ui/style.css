@@ -45,3 +45,17 @@ h1 { font-size: 20px; font-weight: 600; margin: 0; }
 #bottom button:disabled { opacity: .4; cursor: default; }
 #heard { margin-left: auto; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { .row { font-size: 16px; flex-wrap: wrap; } }
+
+#search { width: 100%; margin: 0 0 12px; padding: 10px 12px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.badge.eta { color: var(--dim); }
+#side { position: fixed; top: 34px; bottom: 44px; left: 0; width: 300px; z-index: 3; overflow-y: auto; background: #0b0f14f2; border-right: 1px solid var(--line); }
+#side ul { list-style: none; margin: 0; padding: 0; }
+#side li { display: flex; gap: 8px; padding: 10px 12px; font-size: 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#side li:hover { background: var(--panel); }
+#side li.current { background: #0f2a1f; border-left: 3px solid var(--acc); }
+#side .sid { color: var(--dim); min-width: 4.2em; }
+#stage.side-open #scroller { left: 300px; }
+#stage.side-open #guide { left: 300px; }
+#v-cue.ahead { color: var(--acc); }
+#v-cue.late { color: #f87171; }
+#v-cue.ontime { color: var(--fg); }

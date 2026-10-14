@@ -17,11 +17,13 @@
       <button data-tab="skipped">Saltados <span id="n-skipped">0</span></button>
     </nav>
   </header>
+  <input id="search" type="search" placeholder="Buscar por id o título  ( / )" autocomplete="off">
   <ul id="rows"></ul>
   <p id="empty" hidden></p>
 </main>
 <section id="stage" hidden>
   <div id="stage-bar"><button id="b-back" type="button">← Lista (Esc)</button><span id="stage-title"></span><span id="stage-meta"></span></div>
+  <aside id="side" hidden><ul id="side-rows"></ul></aside>
   <details id="notes" hidden><summary></summary><ul id="notes-list"></ul></details>
   <div id="toast" hidden></div>
   <div id="scroller"><div id="text"></div></div>
@@ -29,7 +31,12 @@
   <div id="countdown" hidden></div>
   <div id="end" hidden>Fin — Enter: listo · N: saltar</div>
   <div id="bottom">
+    <button id="b-prev" type="button" title="Vídeo anterior (←)">⏮</button>
     <button id="b-play" type="button">▶ Espacio</button>
+    <button id="b-next" type="button" title="Vídeo siguiente (→)">⏭</button>
+    <button id="b-side" type="button" title="Cola lateral (Q)">☰ Cola (Q)</button>
+    <span>⏱ <b id="v-clock">0:00</b> <b id="v-cue"></b></span>
+    <span id="v-eta" title="Duración al ritmo actual"></span>
     <span>Vel <b id="v-speed"></b> (↑↓)</span>
     <span>Tamaño <b id="v-size"></b> (+ −)</span>
     <span>Línea <b id="v-guide"></b> (⇧↑↓)</span>

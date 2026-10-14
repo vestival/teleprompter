@@ -4,9 +4,17 @@ import { parseCommand } from '/commands.js';
 const $ = (s) => document.querySelector(s);
 const EMPTY = { queue: 'La cola está vacía.', done: 'Todavía no hay vídeos grabados.', skipped: 'No hay vídeos saltados.' };
 
-const app = { tab: 'queue', queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
-const stage = { phase: 'paused', last: 0, acc: 0, timer: null, busy: false, blocks: '', reported: false }; // phase: paused | counting | playing
+const app = { tab: 'queue', filter: '', wpm: 150, queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
+const stage = { phase: 'paused', last: 0, acc: 0, timer: null, busy: false, blocks: '', reported: false, shownId: null, elapsed: 0, cues: [], cueIdx: -1, fromTop: true, shownSec: -1 }; // phase: paused | counting | playing
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+// localStorage is only a per-browser convenience (scroll positions, sidebar, reading pace); the page works without it.
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+};
+const savedScroll = store.get('tp.scroll', {}); // video id -> fraction of the script already read
+app.wpm = store.get('tp.wpm', 150);
 
 async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -22,13 +30,16 @@ function el(tag, props = {}, ...kids) {
 }
 
 function render() {
-  $('#rows').replaceChildren(...app.rows.map((v, i) => {
-    const first = app.tab === 'queue' && i === 0;
+  const q = app.filter.trim().toLowerCase();
+  const rows = q ? app.rows.filter((v) => v.id.toLowerCase().includes(q) || (v.title ?? '').toLowerCase().includes(q)) : app.rows;
+  $('#rows').replaceChildren(...rows.map((v, i) => {
+    const first = app.tab === 'queue' && v.position === 1;
     const row = el('li', { className: `row${first ? ' next' : ''}` },
       el('span', { className: 'pos', textContent: app.tab === 'queue' ? v.position : i + 1 }),
       el('span', { className: 'id', textContent: v.id }),
       el('span', { className: 'title', textContent: v.title ?? '(sin script)' }));
     if (first) row.append(el('span', { className: 'badge next', textContent: 'Siguiente' }));
+    if (v.words > 0) row.append(el('span', { className: 'badge eta', title: 'Estimado por nº de palabras', textContent: `~${Math.max(1, Math.round(v.words / app.wpm))} min` }));
     if (v.takes > 0) row.append(el('span', { className: 'badge', textContent: `${v.takes} ${v.takes === 1 ? 'toma' : 'tomas'}` }));
     if (app.tab !== 'queue') {
       row.append(el('button', { className: 'reopen', textContent: 'Reabrir', onclick: (e) => { e.stopPropagation(); reopen(v.id); } }));
@@ -36,8 +47,8 @@ function render() {
     row.onclick = () => open({ id: v.id });
     return row;
   }));
-  $('#empty').hidden = app.rows.length > 0;
-  $('#empty').textContent = EMPTY[app.tab];
+  $('#empty').hidden = rows.length > 0;
+  $('#empty').textContent = q ? 'Ningún vídeo coincide con la búsqueda.' : EMPTY[app.tab];
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === app.tab));
 }
 
@@ -57,8 +68,11 @@ async function open(arg) {
 }
 const reopen = (id) => api('/api/reopen', { id });
 
-async function showStage(id) {
+async function showStage(id, { fresh = false } = {}) {
   const v = await api(`/api/video/${encodeURIComponent(id)}`);
+  if (inStage() && stage.shownId) rememberScroll(stage.shownId); // keep the place in the video we are leaving (or re-rendering)
+  if (fresh) { delete savedScroll[id]; store.set('tp.scroll', savedScroll); }
+  stage.shownId = id;
   $('#stage-title').textContent = `${v.position ?? '·'} · ${v.id} · ${v.title ?? ''}`;
   $('#stage-meta').textContent = `${v.takes} ${v.takes === 1 ? 'toma' : 'tomas'} · ${v.notes.length} ${v.notes.length === 1 ? 'nota' : 'notas'}`;
   $('#notes').hidden = v.notes.length === 0;
@@ -68,10 +82,103 @@ async function showStage(id) {
   $('#text').replaceChildren(...v.blocks.map((b) => el('p', { className: b.t, textContent: b.text })));
   $('#list').hidden = true;
   $('#stage').hidden = false;
+  stage.words = v.words;
   applySettings();
-  toTop();
+  pause();
+  const sc = $('#scroller');
+  const max = sc.scrollHeight - sc.clientHeight;
+  sc.scrollTop = savedScroll[id] && max > 0 ? savedScroll[id] * max : 0; // resume where we left off, unless a fresh take
+  $('#end').hidden = true;
+  buildCues();
+  calibrate();
+  renderSide();
 }
+
+function rememberScroll(id) {
+  const sc = $('#scroller');
+  const max = sc.scrollHeight - sc.clientHeight;
+  if (max > 0 && sc.scrollTop > 0 && sc.scrollTop < max - 1) savedScroll[id] = sc.scrollTop / max;
+  else delete savedScroll[id]; // at the top or finished: next time starts from the top
+  store.set('tp.scroll', savedScroll);
+}
+
+// --- timing: estimated duration, running clock, and ahead/behind against the **m:ss** cues in the script ---
+function updateEta() {
+  const sec = $('#text').offsetHeight / app.settings.speed;
+  $('#v-eta').textContent = sec > 0 ? `≈ ${mmss(sec)}` : '';
+}
+// Learn this screen's words-per-minute from the open video (text height / speed) so queue estimates match the real pace.
+function calibrate() {
+  const sec = $('#text').offsetHeight / app.settings.speed;
+  if (stage.words > 20 && sec > 5) {
+    app.wpm = clamp(Math.round((stage.words / sec) * 60), 60, 400);
+    store.set('tp.wpm', app.wpm);
+  }
+  updateEta();
+}
+function buildCues() {
+  stage.cues = [...$('#text').querySelectorAll('.cue')].map((n) => {
+    const m = /^(\d+):(\d{2})/.exec(n.textContent);
+    return m ? { el: n, t: Number(m[1]) * 60 + Number(m[2]), label: `${m[1]}:${m[2]}` } : null;
+  }).filter(Boolean);
+  resetClock();
+}
+function resetClock() {
+  stage.elapsed = 0;
+  stage.cueIdx = -1;
+  stage.shownSec = -1;
+  stage.fromTop = $('#scroller').scrollTop === 0;
+  $('#v-clock').textContent = '0:00';
+  $('#v-cue').textContent = '';
+  $('#v-cue').className = '';
+}
+function updateClock(dt) {
+  stage.elapsed += dt;
+  const sec = Math.floor(stage.elapsed);
+  if (sec !== stage.shownSec) { stage.shownSec = sec; $('#v-clock').textContent = mmss(stage.elapsed); }
+  if (!stage.fromTop) return; // resumed mid-script: the clock cannot be compared with the cues
+  const sc = $('#scroller');
+  const line = sc.scrollTop + app.settings.guideY * sc.clientHeight;
+  let idx = stage.cueIdx;
+  while (idx + 1 < stage.cues.length && stage.cues[idx + 1].el.offsetTop <= line) idx += 1;
+  if (idx !== stage.cueIdx) {
+    stage.cueIdx = idx;
+    const cue = stage.cues[idx];
+    const delta = Math.round(stage.elapsed - cue.t); // >0: reached the marker later than planned
+    const out = $('#v-cue');
+    out.textContent = `marca ${cue.label}: ${delta > 0 ? '+' : ''}${delta}s ${delta > 3 ? '(tarde)' : delta < -3 ? '(pronto)' : '(a tiempo)'}`;
+    out.className = delta > 3 ? 'late' : delta < -3 ? 'ahead' : 'ontime';
+  }
+}
+
+// --- queue sidebar while recording ---
+function renderSide() {
+  if ($('#stage').classList.contains('side-open')) {
+    $('#side-rows').replaceChildren(...app.queue.map((v) => {
+      const li = el('li', { className: v.id === app.current ? 'current' : '' }, el('span', { className: 'sid', textContent: v.id }), el('span', { textContent: v.title ?? '' }));
+      li.onclick = () => { if (stage.phase === 'paused' && !stage.busy) open({ id: v.id }).catch(() => {}); };
+      return li;
+    }));
+  }
+}
+function toggleSide(force) {
+  const on = force ?? !$('#stage').classList.contains('side-open');
+  $('#stage').classList.toggle('side-open', on);
+  $('#side').hidden = !on;
+  $('#b-side').classList.toggle('on', on);
+  store.set('tp.side', on);
+  renderSide();
+}
+function prevVideo() {
+  const ids = app.queue.map((v) => v.id);
+  const at = ids.indexOf(app.current);
+  const prev = ids[(at <= 0 ? ids.length : at) - 1];
+  if (prev) open({ id: prev }).catch(() => {});
+}
+const nextVideo = () => api('/api/next', {}).catch(() => {});
+const idle = () => stage.phase === 'paused' && !stage.busy;
 function showList() {
+  if (inStage() && stage.shownId) rememberScroll(stage.shownId);
   pause();
   $('#stage').hidden = true;
   $('#list').hidden = false;
@@ -105,6 +212,7 @@ function applySettings() {
   $('#v-speed').textContent = s.speed;
   $('#v-size').textContent = s.fontSize;
   $('#v-guide').textContent = `${Math.round(s.guideY * 100)}%`;
+  if (inStage()) updateEta();
 }
 
 // --- scrolling ---
@@ -112,6 +220,7 @@ function toTop() {
   pause();
   $('#scroller').scrollTop = 0;
   $('#end').hidden = true;
+  resetClock();
 }
 // Tell the daemon whether we are scrolling: it defers script rescans until we pause (spec 12).
 function report(playing) {
@@ -160,7 +269,10 @@ const togglePlay = () => (stage.phase === 'paused' ? play() : pause());
 function tick(t) {
   if (stage.phase === 'playing') {
     const sc = $('#scroller');
-    if (stage.last) stage.acc += (app.settings.speed * (t - stage.last)) / 1000; // scrollTop drops sub-pixel steps, so accumulate
+    if (stage.last) {
+      stage.acc += (app.settings.speed * (t - stage.last)) / 1000; // scrollTop drops sub-pixel steps, so accumulate
+      updateClock((t - stage.last) / 1000);
+    }
     stage.last = t;
     const px = Math.floor(stage.acc);
     stage.acc -= px;
@@ -175,6 +287,10 @@ function tick(t) {
 requestAnimationFrame(tick);
 
 $('#b-back').onclick = showList;
+$('#b-prev').onclick = () => idle() && prevVideo();
+$('#b-next').onclick = () => idle() && nextVideo();
+$('#b-side').onclick = () => { if (idle()) toggleSide(); };
+$('#search').oninput = (e) => { app.filter = e.target.value; render(); };
 $('#b-play').onclick = togglePlay;
 $('#b-mirror').onclick = () => setSetting('mirror', !app.settings.mirror);
 
@@ -194,6 +310,8 @@ async function toast(text, ms) {
 async function finishVideo(kind) {
   const label = kind === 'done' ? 'Grabado ✓' : 'Saltado';
   const r = await api(`/api/${kind === 'done' ? 'done' : 'skip'}`, {});
+  delete savedScroll[r.video.id];
+  store.set('tp.scroll', savedScroll);
   const len = (await api('/api/queue')).queue.length;
   if (!r.next) {
     await toast(`${label} ${r.video.id} — Cola vacía`, 3000);
@@ -210,7 +328,7 @@ async function undoLast() {
 }
 async function anotherTake() {
   await api('/api/take', {});
-  await showStage(app.current);
+  await showStage(app.current, { fresh: true });
 }
 const flow = (fn) => fn().catch((err) => toast(`Error: ${err.message}`, 2000));
 
@@ -232,18 +350,20 @@ function stageKey(e) {
   else if (k === 'u' || k === 'U') flow(undoLast);
   else if (k === 't' || k === 'T') flow(anotherTake);
   else if (/^[1-9]$/.test(k)) open({ number: Number(k) }).catch(() => {});
-  else if (k === 'ArrowRight') api('/api/next', {});
-  else if (k === 'ArrowLeft') {
-    const ids = app.queue.map((v) => v.id);
-    const at = ids.indexOf(app.current);
-    const prev = ids[(at <= 0 ? ids.length : at) - 1];
-    if (prev) open({ id: prev });
-  } else return false;
+  else if (k === 'ArrowRight') nextVideo();
+  else if (k === 'ArrowLeft') prevVideo();
+  else if (k === 'q' || k === 'Q') toggleSide();
+  else return false;
   return true;
 }
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches?.('input, textarea')) { // typing in the search box must not trigger shortcuts
+    if (e.key === 'Escape') { e.target.value = ''; app.filter = ''; render(); e.target.blur(); }
+    return;
+  }
+  if (e.key === '/' && !inStage()) { e.preventDefault(); return $('#search').focus(); }
   if (e.key === 'Escape') return showList();
   if (inStage()) {
     if (stageKey(e)) e.preventDefault();
@@ -312,7 +432,7 @@ if (!Recognition) {
 }
 
 const events = new EventSource('/api/events');
-events.addEventListener('state', () => { if (!$('#list').hidden) refresh(); else api('/api/queue').then((q) => { app.queue = q.queue; app.current = q.current; }); });
+events.addEventListener('state', () => { if (!$('#list').hidden) refresh(); else api('/api/queue').then((q) => { app.queue = q.queue; app.current = q.current; renderSide(); }); });
 // A script was edited on disk (e.g. from Cowork): refresh the open video only if its text changed and we are paused.
 events.addEventListener('rescan', async () => {
   if (!inStage() || stage.phase !== 'paused' || stage.busy || !app.current) return;
@@ -325,4 +445,5 @@ events.onerror = () => { $('#offline').hidden = false; };
 
 await api('/api/settings').then((st) => Object.assign(app.settings, st)).catch(() => {});
 applySettings();
+toggleSide(store.get('tp.side', false));
 refresh();
