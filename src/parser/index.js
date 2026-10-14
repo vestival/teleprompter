@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import demoScript from './demo-script.js';
 import idHeadings from './id-headings.js';
@@ -16,6 +16,7 @@ export function parseFile(path, text) {
 
 function mdFiles(dir) {
   const out = [];
+  if (!existsSync(dir)) return out; // spec 9: a missing script folder scans as empty
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) {

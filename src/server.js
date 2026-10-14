@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { execFile } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, paths as pathsFor, home as defaultHome } from './config.js';
@@ -29,6 +29,7 @@ export async function startServer({ port, host = process.env.TELEPROMPTER_HOST ?
   const cfg = loadConfig(home);
   port ??= cfg.port;
   scriptDirs ??= cfg.scriptDirs;
+  mkdirSync(scriptDirs[0], { recursive: true }); // the library folder: lets the watcher attach and writes land somewhere
   const store = createStore({ paths: pathsFor(home) });
   for (const w of store.load().warnings) console.error(`warning: ${w}`);
 

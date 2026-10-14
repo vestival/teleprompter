@@ -12,3 +12,7 @@ test('duplicate id: greatest file name wins, both reported, say-less dropped', (
 test('_archive dirs are skipped', () => {
   assert.ok(!scan(['test/fixtures/dup']).videos.some((v) => v.id === 'X-9'));
 });
+
+test('a missing script folder scans as empty instead of throwing', () => {
+  assert.deepEqual(scan(['test/fixtures/does-not-exist']), { videos: [], duplicates: [], files: 0 });
+});
