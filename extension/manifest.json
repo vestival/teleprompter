@@ -1,0 +1,36 @@
+{
+  "manifest_version": "0.3",
+  "name": "teleprompter",
+  "display_name": "Teleprompter",
+  "version": "0.1.0",
+  "description": "Local teleprompter for recording videos one by one: queue, priorities, done state, notes. Driven from Claude Desktop and Cowork.",
+  "long_description": "Reads your video scripts (markdown) from a folder, serves them as a priority queue in a local prompter page (http://127.0.0.1:8765), and lets Claude set priorities, mark videos recorded or skipped, add notes and open a video. Script folders are set in ~/.teleprompter/config.json. Runs only on this Mac, nothing leaves it.",
+  "author": { "name": "Victor Estival" },
+  "license": "UNLICENSED",
+  "server": {
+    "type": "node",
+    "entry_point": "bin/mcp.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/bin/mcp.js"]
+    }
+  },
+  "tools": [
+    { "name": "get_status", "description": "Current video, queue length, done/skipped counts, missing and duplicate ids, watcher state." },
+    { "name": "list_queue", "description": "List videos in priority order (queue, done, skipped or all)." },
+    { "name": "open_video", "description": "Show a video in the prompter by id or queue number." },
+    { "name": "next_video", "description": "Move the prompter to the next queued video." },
+    { "name": "rescan_scripts", "description": "Re-read the script files now." },
+    { "name": "mark_done", "description": "Mark a video as recorded and move to the next." },
+    { "name": "mark_skipped", "description": "Postpone a video until reopened." },
+    { "name": "reopen", "description": "Put a done or skipped video back in the queue." },
+    { "name": "undo", "description": "Undo the last state change (up to 20 steps)." },
+    { "name": "add_note", "description": "Add a note to a video." },
+    { "name": "set_priority", "description": "Put the given video ids first, in order." },
+    { "name": "import_priority", "description": "Set priority from a pasted CSV or JSON list of ids." }
+  ],
+  "compatibility": {
+    "platforms": ["darwin"],
+    "runtimes": { "node": ">=22.0.0" }
+  }
+}

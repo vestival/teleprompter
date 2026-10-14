@@ -22,7 +22,18 @@ node bin/teleprompter.js stop     # stop the daemon
 node bin/teleprompter.js check    # parse the real scripts and list the videos
 ```
 
-## Use it from Claude Desktop
+## Install in Claude Desktop / Cowork (one click)
+
+```bash
+npm run pack          # builds dist/teleprompter.mcpb (needs network once: npm ci + the mcpb packer)
+open dist/teleprompter.mcpb
+```
+
+Claude Desktop shows an install dialog; approve it and restart Claude Desktop. The extension needs Claude's bundled Node to be 22 or newer (declared in the manifest). The extension runs on this Mac, so it reaches the prompter even from Cowork; script files are edited in the folder set in `config.json`.
+
+Caveats: the daemon started by the extension runs the code of the installed extension and keeps running when Claude closes. After updating the extension run `node bin/teleprompter.js stop` so the new version starts on the next use. The extension has no settings of its own: script folders live in `~/.teleprompter/config.json`.
+
+## Use it from Claude Desktop (manual config, alternative)
 
 1. Print the config block with the real paths:
    ```bash

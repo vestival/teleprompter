@@ -234,6 +234,8 @@ Unknown or unsafe-while-scrolling → `null`, shown dimmed in the bar. Recognize
   }
 }
 ```
+- Desktop Extension: `npm run pack` builds `dist/teleprompter.mcpb` from `extension/manifest.json` (manifest 0.3, `node` server, entry `bin/mcp.js`, tools list kept in sync with `bin/mcp.js` by `test/manifest.test.js`); double-click installs it. No `user_config`: script folders stay in `config.json` so every launcher agrees on one source.
+
 Absolute node path (Claude Desktop has no shell PATH). `npm run mcp-config` prints this snippet with the real paths; the user pastes it. Shim logs to stderr only (stdout is the MCP channel).
 
 ## 9. Error handling
