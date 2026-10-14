@@ -28,9 +28,9 @@ const call = async (name, args = {}) => {
   return { isError: !!r.isError, json: JSON.parse(r.content[0].text) };
 };
 
-test('listTools returns the 19 tools', async () => {
+test('listTools returns the 20 tools', async () => {
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ['add_note', 'add_take', 'archive_script', 'get_script', 'get_settings', 'get_status', 'import_priority', 'list_queue', 'list_scripts', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo', 'update_settings', 'write_script']);
+  assert.deepEqual(names, ['add_note', 'add_take', 'archive_script', 'get_script', 'get_settings', 'get_status', 'import_priority', 'list_queue', 'list_scripts', 'mark_done', 'mark_skipped', 'next_video', 'open_video', 'reopen', 'rescan_scripts', 'set_priority', 'undo', 'update_settings', 'upload_scripts', 'write_script']);
 });
 
 test('get_status reports the 24 queued videos', async () => {
@@ -151,4 +151,39 @@ test('settings and take tools', async () => {
   await call('update_settings', { speed: 40 });
   assert.equal((await call('add_take', { id: 'CMP-02' })).json.video.takes, 1);
   await call('undo');
+});
+
+test('dry_run returns the resulting order and changes nothing (set_priority and import_priority)', async () => {
+  const before = await firstId();
+  const r = await call('set_priority', { ids: ['SER-02', 'SER-01'], dry_run: true });
+  assert.equal(r.json.dry_run, true);
+  assert.deepEqual(r.json.queue.slice(0, 2).map((v) => v.id), ['SER-02', 'SER-01']);
+  assert.equal(r.json.queue[0].position, 1);
+  assert.equal(await firstId(), before);
+  const i = await call('import_priority', { text: '["SER-03","ZZ-9"]', format: 'json', dry_run: true });
+  assert.equal(i.json.queue[0].id, 'SER-03');
+  assert.deepEqual(i.json.ignored, ['ZZ-9']);
+  assert.equal(await firstId(), before);
+  assert.equal((await call('get_status')).json.queueLength, 24);
+});
+
+test('upload_scripts uploads from a path byte for byte and verifies sha256; refuses paths outside home', async () => {
+  const { mkdirSync, rmSync, writeFileSync } = await import('node:fs');
+  const { homedir } = await import('node:os');
+  const dir = mkdtempSync(join(homedir(), '.tp-upload-test-'));
+  try {
+    writeFileSync(join(dir, 'up-one.md'), '## UP-1. Uploaded\n\n> "from a path"\n');
+    writeFileSync(join(dir, 'bad name.md'), '## X-1. no\n\n> "x"\n');
+    writeFileSync(join(dir, 'ignore.txt'), 'not markdown');
+    mkdirSync(join(dir, 'sub'));
+    const r = await call('upload_scripts', { path: dir });
+    assert.equal(r.isError, false);
+    assert.deepEqual(r.json.uploaded.map((u) => [u.file, u.verified, u.videos[0].id]), [['up-one.md', true, 'UP-1']]);
+    assert.equal(r.json.skipped[0].file, 'bad name.md');
+    assert.ok((await call('list_queue')).json.videos.some((v) => v.id === 'UP-1'));
+    assert.equal((await call('upload_scripts', { path: join(dir, 'up-one.md') })).json.uploaded.length, 1); // a single file works too
+    assert.equal((await call('upload_scripts', { path: '/etc' })).isError, true);
+    assert.equal((await call('upload_scripts', { path: join(dir, 'missing') })).isError, true);
+    await call('archive_script', { file: 'up-one.md' });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

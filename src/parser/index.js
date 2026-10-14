@@ -14,6 +14,8 @@ export function parseFile(path, text) {
   return parser ? parser.parse(path, text) : [];
 }
 
+export const parserName = (path, text) => parsers.find((p) => p.matches(path, text))?.name;
+
 function mdFiles(dir) {
   const out = [];
   if (!existsSync(dir)) return out; // spec 9: a missing script folder scans as empty

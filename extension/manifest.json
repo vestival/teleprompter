@@ -95,6 +95,10 @@
     {
       "name": "archive_script",
       "description": "Move a script file to _archive (never deleted for good)."
+    },
+    {
+      "name": "upload_scripts",
+      "description": "Upload .md scripts from a path on this Mac to the library, verified by sha256."
     }
   ],
   "compatibility": {

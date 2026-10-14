@@ -106,15 +106,21 @@ export function addTake(store, { id } = {}) {
   return { video: store.summary(target) };
 }
 
-export function setPriority(store, { ids, ignoreUnknown = false } = {}) {
+export function setPriority(store, { ids, ignoreUnknown = false, dryRun = false } = {}) {
   if (!Array.isArray(ids) || ids.some((i) => typeof i !== 'string')) throw bad('ids must be an array of strings');
   const ignored = ids.filter((i) => !store.state.videos[i]);
   if (ignored.length && !ignoreUnknown) throw new ActionError('unknown_id', { unknown: ignored });
   const known = ids.filter((i) => store.state.videos[i]);
   if (known.length < 1 || known.length > 200) throw bad('ids must contain 1..200 known videos');
   const ranked = [...new Set(known)];
+  const order = [...ranked, ...store.state.order.filter((i) => !ranked.includes(i))];
+  if (dryRun) {
+    // What the queue would look like; nothing is changed, saved or put on the undo stack.
+    const queue = store.queueIds(order).map((id, i) => ({ position: i + 1, id, title: store.summary(id).title }));
+    return { dry_run: true, queue, ...(ignoreUnknown && { ignored }) };
+  }
   pushUndo(store, { action: 'set_priority', id: null, before: { order: [...store.state.order] } });
-  store.state.order = [...ranked, ...store.state.order.filter((i) => !ranked.includes(i))];
+  store.state.order = order;
   store.save();
   return { queue: store.queue(), ...(ignoreUnknown && { ignored }) };
 }

@@ -62,3 +62,16 @@ test('DELETE archives (never removes) and the videos leave the queue', async () 
   const ids = (await call('GET', '/api/queue?include=all')).json.queue.map((v) => v.id);
   assert.ok(!ids.includes('NEW-2'));
 });
+
+test('write returns bytes + sha256 of the stored file and where each id came from', async () => {
+  const { createHash } = await import('node:crypto');
+  const content = '## ID-1. Heading id\n\n> "hi"\n';
+  const r = await call('PUT', '/api/scripts/provenance.md', { content });
+  assert.equal(r.json.bytes, Buffer.byteLength(content));
+  assert.equal(r.json.sha256, createHash('sha256').update(content).digest('hex'));
+  assert.match(r.json.videos[0].idSource, /heading "## ID-1\. \.\.\." at line 1/);
+  const demo = await call('PUT', '/api/scripts/my-demo-video-script-v1.md', { content: '# Demo\n\n## Script\n\n### 0:00 to 0:30. Start\n\n> "welcome"\n' });
+  assert.equal(demo.json.videos[0].id, 'CMP-01');
+  assert.match(demo.json.videos[0].idSource, /filename rule/);
+  assert.equal((await call('GET', '/api/scripts')).json.files.find((f) => f.file === 'provenance.md').sha256, r.json.sha256);
+});

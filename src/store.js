@@ -92,10 +92,10 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
   const missingIds = () => Object.keys(state.videos).filter((id) => !scanned.has(id));
 
   // Queue ids: scanned + queued, explicit `order` first, unranked after in scan order.
-  function queueIds() {
+  function queueIds(order = state.order) {
     const queued = [...scanned.keys()].filter((id) => state.videos[id]?.status === 'queued');
     const rank = (id) => {
-      const i = state.order.indexOf(id);
+      const i = order.indexOf(id);
       return i === -1 ? Infinity : i;
     };
     return queued.map((id, scanIdx) => ({ id, scanIdx })).sort((a, b) => rank(a.id) - rank(b.id) || a.scanIdx - b.scanIdx).map((x) => x.id);
@@ -114,6 +114,7 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
       takes: e.takes,
       notes: e.notes,
       position: pos === -1 ? null : pos + 1,
+      words: v ? v.blocks.reduce((n, b) => n + (b.t === 'say' ? b.text.split(/\s+/).filter(Boolean).length : 0), 0) : 0,
       missing: !v,
     };
   }
