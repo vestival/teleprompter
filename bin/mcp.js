@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// MCP stdio shim (spec 3.2, 6): stateless, every tool is one HTTP call to the daemon. Logs go to stderr only.
+import { readFileSync } from 'node:fs';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { home, loadConfig } from '../src/config.js';
+import { ensureDaemon } from '../src/ensure-daemon.js';
+
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const { port } = loadConfig();
+let daemon;
+
+const text = (json, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(json) }], ...(isError && { isError: true }) });
+
+async function call(method, path, body) {
+  try {
+    daemon ??= ensureDaemon({ port, home: home() });
+    await daemon;
+  } catch (err) {
+    daemon = undefined;
+    return text({ error: 'daemon_unreachable', detail: `daemon not reachable on :${port}, run Teleprompter.command (${err.message})` }, true);
+  }
+  const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+  });
+  const json = await res.json();
+  return text(json, !res.ok);
+}
+
+const server = new McpServer({ name: 'teleprompter', version: pkg.version });
+
+// tool(name, description, zodShape, (args) => [method, path, body?], mapResponse?)
+function tool(name, description, shape, request, map = (j) => j) {
+  server.registerTool(name, { description, inputSchema: shape }, async (args) => {
+    const [method, path, body] = request(args);
+    const r = await call(method, path, body);
+    if (r.isError) return r;
+    return text(map(JSON.parse(r.content[0].text)));
+  });
+}
+
+tool('get_status', 'Current video, queue length, done/skipped counts, missing and duplicate script ids, script folders and last scan time.', {},
+  () => ['GET', '/api/status']);
+
+tool('list_queue', 'List videos waiting to be recorded, in priority order (include: queue | done | skipped | all, default queue).',
+  { include: z.enum(['queue', 'done', 'skipped', 'all']).optional() },
+  ({ include }) => ['GET', `/api/queue?include=${include ?? 'queue'}`],
+  ({ queue, current }) => ({ videos: queue, current }));
+
+tool('open_video', 'Show a video in the prompter. Give exactly one of id (e.g. "SER-01") or number (position in the queue, 1-based). Opens the prompter window if none is open.',
+  { id: z.string().optional(), number: z.number().int().positive().optional() },
+  (args) => ['POST', '/api/open', args]);
+
+tool('next_video', 'Move the prompter to the next queued video (wraps to the first) without changing any status.', {},
+  () => ['POST', '/api/next']);
+
+tool('rescan_scripts', 'Re-read the script markdown files now and report added, missing and duplicate video ids.', {},
+  () => ['POST', '/api/rescan']);
+
+await server.connect(new StdioServerTransport());
+console.error(`teleprompter mcp ${pkg.version} ready (daemon :${port})`);
