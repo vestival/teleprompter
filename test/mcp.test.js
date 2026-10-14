@@ -110,3 +110,24 @@ test('import_priority reorders from a CSV export and reports unknown ids', async
   await call('undo');
   assert.equal(await firstId(), original);
 });
+
+test('the shim restarts a daemon that died after the shim started (e.g. stop, crash)', async () => {
+  const { writeFileSync } = await import('node:fs');
+  const home2 = mkdtempSync(join(tmpdir(), 'tp-mcp2-'));
+  const first = await startServer({ port: 0, home: home2, scriptDirs: ['test/fixtures/scripts'] });
+  const port = first.port;
+  writeFileSync(join(home2, 'config.json'), JSON.stringify({ scriptDirs: [join(process.cwd(), 'test/fixtures/scripts')], port }));
+  const c2 = new Client({ name: 'test2', version: '0' });
+  await c2.connect(new StdioClientTransport({ command: process.execPath, args: ['bin/mcp.js'], env: { ...process.env, TELEPROMPTER_HOME: home2, TELEPROMPTER_PORT: String(port) } }));
+  try {
+    assert.equal(JSON.parse((await c2.callTool({ name: 'get_status', arguments: {} })).content[0].text).queueLength, 24);
+    first.close();
+    await new Promise((r) => setTimeout(r, 300));
+    const r = await c2.callTool({ name: 'get_status', arguments: {} }); // daemon is gone: the shim must start a new one
+    assert.ok(!r.isError, r.content[0].text);
+    assert.equal(JSON.parse(r.content[0].text).queueLength, 24);
+  } finally {
+    await fetch(`http://127.0.0.1:${port}/api/quit`, { method: 'POST' }).catch(() => {});
+    await c2.close();
+  }
+});

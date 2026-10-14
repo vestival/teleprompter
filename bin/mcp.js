@@ -11,16 +11,16 @@ import { parseIds } from '../src/import-priority.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const { port } = loadConfig();
-let daemon;
+let starting; // in-flight ensureDaemon, so concurrent calls do not spawn twice
 
 const text = (json, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(json) }], ...(isError && { isError: true }) });
 
 async function call(method, path, body) {
   try {
-    daemon ??= ensureDaemon({ port, home: home() });
-    await daemon;
+    // Checked on every call (a local health ping): the daemon may have been stopped or crashed since the last one.
+    starting ??= ensureDaemon({ port, home: home() }).finally(() => { starting = undefined; });
+    await starting;
   } catch (err) {
-    daemon = undefined;
     return text({ error: 'daemon_unreachable', detail: `daemon not reachable on :${port}, run Teleprompter.command (${err.message})` }, true);
   }
   const res = await fetch(`http://127.0.0.1:${port}${path}`, {
