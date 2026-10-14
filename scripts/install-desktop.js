@@ -10,8 +10,9 @@ const i = process.argv.indexOf('--config');
 const custom = i > -1 ? process.argv[i + 1] : null;
 const file = custom ?? join(homedir(), 'Library/Application Support/Claude/claude_desktop_config.json');
 
-// pgrep -x and an anchored -f pattern both miss the app on macOS; match its full path
-if (!custom && spawnSync('pgrep', ['-f', 'Applications/Claude.app/Contents/MacOS/Claude']).status === 0) {
+// pgrep does not see the app on macOS (checked), `ps` does
+const running = () => spawnSync('ps', ['-axo', 'args'], { encoding: 'utf8' }).stdout.split('\n').some((l) => l.trim() === '/Applications/Claude.app/Contents/MacOS/Claude');
+if (!custom && running()) {
   console.error('Claude Desktop sigue abierto: ciérralo del todo (Cmd+Q) y vuelve a ejecutar este comando.');
   process.exit(1);
 }
