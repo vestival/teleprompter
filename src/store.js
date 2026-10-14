@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const emptyState = () => ({
@@ -19,6 +19,25 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
   let duplicates = [];
   let lastScan = null;
   const warnings = [];
+  let lastWrite = null; // {mtimeMs, size} of our own last save, so file watchers can ignore it
+
+  function parseState(text) {
+    const parsed = JSON.parse(text);
+    if (parsed?.version !== 1 || typeof parsed.videos !== 'object' || parsed.videos === null) throw new Error('unsupported state shape');
+    const base = emptyState();
+    return { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } };
+  }
+
+  // Pick up a hand-edited state.json (spec 12). Invalid files are ignored and the in-memory state is kept.
+  function reloadFromDisk() {
+    try {
+      state = parseState(readFileSync(paths.state, 'utf8'));
+      return { ok: true };
+    } catch (err) {
+      warnings.push(`external state.json edit ignored (${err.message})`);
+      return { ok: false, error: err.message };
+    }
+  }
 
   function load() {
     mkdirSync(dirname(paths.state), { recursive: true });
@@ -27,10 +46,7 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
       return { warnings };
     }
     try {
-      const parsed = JSON.parse(readFileSync(paths.state, 'utf8'));
-      if (parsed?.version !== 1 || typeof parsed.videos !== 'object' || parsed.videos === null) throw new Error('unsupported state shape');
-      const base = emptyState();
-      state = { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } };
+      state = parseState(readFileSync(paths.state, 'utf8'));
     } catch (err) {
       const broken = `${paths.state}.broken-${now().replace(/[:.]/g, '-')}`;
       renameSync(paths.state, broken);
@@ -44,7 +60,18 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
     mkdirSync(dirname(paths.state), { recursive: true });
     writeFileSync(paths.stateTmp, JSON.stringify(state, null, 2) + '\n');
     renameSync(paths.stateTmp, paths.state);
+    const st = statSync(paths.state);
+    lastWrite = { mtimeMs: st.mtimeMs, size: st.size };
   }
+
+  const isOwnWrite = () => {
+    try {
+      const st = statSync(paths.state);
+      return !!lastWrite && st.mtimeMs === lastWrite.mtimeMs && st.size === lastWrite.size;
+    } catch {
+      return false;
+    }
+  };
 
   function reconcile(scan) {
     const ts = now();
@@ -104,7 +131,7 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
     return s && { ...s, blocks: scanned.get(id)?.blocks ?? [] };
   }
 
-  function status({ scriptDirs = [], uiClients = 0 } = {}) {
+  function status({ scriptDirs = [], uiClients = 0, watching = false, lastRescanAt = null, lastExternalStateReloadAt = null } = {}) {
     const all = Object.values(state.videos);
     return {
       current: current(),
@@ -116,8 +143,11 @@ export function createStore({ paths, now = () => new Date().toISOString() }) {
       scriptDirs,
       uiClients,
       lastScan,
+      watching,
+      lastRescanAt,
+      lastExternalStateReloadAt,
     };
   }
 
-  return { now, load, save, reconcile, queue, queueIds, current, summary, video, status, get state() { return state; }, warnings };
+  return { now, load, save, reloadFromDisk, isOwnWrite, reconcile, queue, queueIds, current, summary, video, status, get state() { return state; }, warnings };
 }

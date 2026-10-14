@@ -7,6 +7,7 @@ import { loadConfig, paths as pathsFor, home as defaultHome } from './config.js'
 import { createStore } from './store.js';
 import { scan } from './parser/index.js';
 import { handle } from './api.js';
+import { watch } from './watch.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -37,10 +38,42 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
     const found = scan(scriptDirs);
     const r = store.reconcile(found);
     store.save();
+    watched.lastRescanAt = store.now();
     return { videos: found.videos.length, added: r.added, missing: r.missing, duplicates: found.duplicates };
   };
+  const watched = { active: false, lastRescanAt: null, lastExternalStateReloadAt: null };
+  const status = () => store.status({
+    scriptDirs, uiClients: uiClients(), watching: watched.active,
+    lastRescanAt: watched.lastRescanAt, lastExternalStateReloadAt: watched.lastExternalStateReloadAt,
+  });
   rescan();
-  const ctx = { store, scriptDirs, uiClients, rescan, version };
+  watched.lastRescanAt = null; // the startup scan is not a "rescan"
+
+  // Spec 12: never rescan or reload while a prompter client is scrolling; remember and apply on pause.
+  let playing = false;
+  const pending = { scripts: false, state: false };
+  const applyScripts = () => {
+    const r = rescan();
+    broadcast('rescan', { added: r.added, missing: r.missing });
+    broadcast('state', status());
+  };
+  const applyState = () => {
+    const r = store.reloadFromDisk();
+    if (!r.ok) return console.error(`warning: external state.json edit ignored (${r.error})`);
+    watched.lastExternalStateReloadAt = store.now();
+    rescan(); // new state may lack entries for scanned videos; this also re-saves a normalised file
+    broadcast('state', status());
+  };
+  const flush = () => {
+    if (pending.scripts) { pending.scripts = false; applyScripts(); }
+    if (pending.state) { pending.state = false; applyState(); }
+  };
+  const setPlaying = (p) => {
+    playing = p;
+    if (!playing) flush();
+    return { ok: true, playing };
+  };
+  const ctx = { store, status, uiClients, rescan, setPlaying, version };
 
   const broadcast = (name, data) => {
     for (const res of clients) res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -58,7 +91,10 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
         res.write(': connected\n\n');
         clients.add(res);
-        req.on('close', () => clients.delete(res));
+        req.on('close', () => {
+          clients.delete(res);
+          if (clients.size === 0) setPlaying(false); // a closed tab cannot keep rescans deferred
+        });
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/quit') {
@@ -72,7 +108,7 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
         const r = handle({ method: req.method, path: url.pathname, query: url.searchParams }, body, ctx);
         sendJson(res, r.status, r.json);
         if (r.mutated) {
-          broadcast('state', store.status({ scriptDirs, uiClients: uiClients() }));
+          broadcast('state', status());
           if (r.event) {
             if (open && uiClients() === 0) open(`http://127.0.0.1:${server.address().port}`);
             broadcast(r.event.name, r.event.data);
@@ -98,10 +134,21 @@ export async function startServer({ port, home = defaultHome(), scriptDirs, open
   heartbeat.unref();
   function close() {
     clearInterval(heartbeat);
+    watcher.close();
     for (const res of clients) res.end();
     server.close();
     server.closeAllConnections();
   }
+
+  const watcher = watch({
+    dirs: scriptDirs,
+    stateFile: pathsFor(home).state,
+    isOwnWrite: store.isOwnWrite,
+    log: (m) => console.error(`warning: ${m}`),
+    onScripts: () => (playing ? (pending.scripts = true) : applyScripts()),
+    onState: () => (playing ? (pending.state = true) : applyState()),
+  });
+  watched.active = watcher.active;
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);

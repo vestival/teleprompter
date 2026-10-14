@@ -132,6 +132,7 @@ Rules (locked):
 | POST `/api/note` | `{id?, text}` | `{video}` |
 | POST `/api/take` | `{id?}` | `{video}` (takes+1) |
 | POST `/api/priority` | `{ids:[...], ignoreUnknown?: bool}` | `{queue}` (+ `ignored:[...]` when `ignoreUnknown`); 400 with `{unknown:[...]}` if any id unknown and not ignoring |
+| POST `/api/playing` | `{playing: bool}` | `{ok, playing}`; the UI reports play/pause so the daemon defers watcher-triggered rescans while scrolling (section 12) |
 | POST `/api/rescan` | | `{videos, duplicates, missing, added}` |
 | GET/PUT `/api/settings` | settings object | settings |
 | POST `/api/quit` | | `{ok:true}` then exit |
@@ -149,7 +150,8 @@ All tools return `content:[{type:"text", text: JSON}]`; on daemon error return `
 ```json
 { "current": VideoSummary|null, "queueLength": 7, "done": 3, "skipped": 1,
   "missing": ["L2"], "duplicates": [{"id":"L1","files":["a.md","b.md"]}],
-  "scriptDirs": ["…"], "uiClients": 1, "lastScan": "ISO" }
+  "scriptDirs": ["…"], "uiClients": 1, "lastScan": "ISO",
+  "watching": true, "lastRescanAt": "ISO|null", "lastExternalStateReloadAt": "ISO|null" }
 ```
 ### 6.2 `list_queue` — input `{ "include": "queue"|"done"|"skipped"|"all" }` (default `queue`)
 Output `{ "videos": [VideoSummary], "current": "SER-01" }`; `position` is set for queued items.

@@ -33,7 +33,7 @@ function putSettings(store, body) {
 // Routes: [method, pattern, handler(match, body, ctx) -> {json, mutated?, event?}]
 const routes = [
   ['GET', /^\/api\/health$/, (m, b, c) => ({ json: { ok: true, pid: process.pid, version: c.version, uiClients: c.uiClients() } })],
-  ['GET', /^\/api\/status$/, (m, b, c) => ({ json: c.store.status({ scriptDirs: c.scriptDirs, uiClients: c.uiClients() }) })],
+  ['GET', /^\/api\/status$/, (m, b, c) => ({ json: c.status() })],
   ['GET', /^\/api\/queue$/, (m, b, c) => ({ json: { queue: list(c.store, c.query.get('include') ?? 'queue'), current: c.store.current()?.id ?? null } })],
   ['GET', /^\/api\/video\/([^/]+)$/, (m, b, c) => {
     const v = c.store.video(decodeURIComponent(m[1]));
@@ -55,12 +55,13 @@ const routes = [
   ['POST', /^\/api\/note$/, (m, b, c) => ({ json: act.addNote(c.store, b), mutated: true })],
   ['POST', /^\/api\/take$/, (m, b, c) => ({ json: act.addTake(c.store, b), mutated: true })],
   ['POST', /^\/api\/priority$/, (m, b, c) => ({ json: act.setPriority(c.store, b), mutated: true })],
+  ['POST', /^\/api\/playing$/, (m, b, c) => ({ json: c.setPlaying(b.playing === true) })],
   ['POST', /^\/api\/rescan$/, (m, b, c) => ({ json: c.rescan(), mutated: true })],
   ['GET', /^\/api\/settings$/, (m, b, c) => ({ json: c.store.state.settings })],
   ['PUT', /^\/api\/settings$/, (m, b, c) => ({ json: putSettings(c.store, b), mutated: true })],
 ];
 
-// Pure dispatcher: req = {method, path, query}, ctx = {store, scriptDirs, uiClients(), rescan(), version}.
+// Pure dispatcher: req = {method, path, query}, ctx = {store, status(), uiClients(), rescan(), setPlaying(bool), version}.
 // Returns {status, json, mutated?, event?}; /api/events, /api/quit and static files live in server.js.
 export function handle(req, body, ctx) {
   for (const [method, pattern, fn] of routes) {

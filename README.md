@@ -45,7 +45,9 @@ Tools (12): `get_status`, `list_queue`, `open_video`, `next_video`, `rescan_scri
 
 Override the folder with `TELEPROMPTER_HOME` and the port with `TELEPROMPTER_PORT`.
 
-**Change the script folders:** edit `scriptDirs` in `config.json` (a list of absolute paths; `_archive` subfolders are skipped), then run `rescan_scripts` from Claude or `POST /api/rescan`.
+**Change the script folders:** edit `scriptDirs` in `config.json` (a list of absolute paths; `_archive` subfolders are skipped), then restart the daemon.
+
+**Live editing (Claude Cowork, any editor).** The daemon watches the script folders and `state.json`: save a script and it appears in the prompter within about a second; a hand-edited valid `state.json` is picked up too (invalid JSON is ignored and the next save overwrites it). While the prompter is scrolling, changes wait until you pause. `get_status` reports `watching`, `lastRescanAt` and `lastExternalStateReloadAt` so you can confirm an edit landed.
 
 **Script format.** A video starts at a heading `## ID. Title` or `### ID. Title` (e.g. `CMP-02`, `L1`). Spoken text is the `> "..."` quote lines; `**0:00**` lines and sub-headings show as small cues. Entries without spoken lines are ignored. The same ID in two files: the file with the greater name wins. The long demo file is handled as `CMP-01`. With the current script folder the parser finds 24 videos and 0 duplicates.
 

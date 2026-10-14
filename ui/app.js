@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s);
 const EMPTY = { queue: 'La cola está vacía.', done: 'Todavía no hay vídeos grabados.', skipped: 'No hay vídeos saltados.' };
 
 const app = { tab: 'queue', queue: [], rows: [], current: null, settings: { fontSize: 64, speed: 40, mirror: false, guideY: 0.42, countdown: 3 } };
-const stage = { phase: 'paused', last: 0, acc: 0, timer: null, busy: false }; // phase: paused | counting | playing
+const stage = { phase: 'paused', last: 0, acc: 0, timer: null, busy: false, blocks: '', reported: false }; // phase: paused | counting | playing
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
@@ -64,6 +64,7 @@ async function showStage(id) {
   $('#notes').hidden = v.notes.length === 0;
   $('#notes summary').textContent = `Notas (${v.notes.length})`;
   $('#notes-list').replaceChildren(...v.notes.map((n) => el('li', { textContent: n.text })));
+  stage.blocks = JSON.stringify(v.blocks);
   $('#text').replaceChildren(...v.blocks.map((b) => el('p', { className: b.t, textContent: b.text })));
   $('#list').hidden = true;
   $('#stage').hidden = false;
@@ -112,7 +113,14 @@ function toTop() {
   $('#scroller').scrollTop = 0;
   $('#end').hidden = true;
 }
+// Tell the daemon whether we are scrolling: it defers script rescans until we pause (spec 12).
+function report(playing) {
+  if (stage.reported === playing) return;
+  stage.reported = playing;
+  api('/api/playing', { playing }).catch(() => {});
+}
 function pause() {
+  report(false);
   clearInterval(stage.timer);
   stage.phase = 'paused';
   $('#countdown').hidden = true;
@@ -120,6 +128,7 @@ function pause() {
   $('#b-play').classList.remove('on');
 }
 function startScroll() {
+  report(true);
   stage.phase = 'playing';
   stage.last = 0;
   stage.acc = 0;
@@ -134,6 +143,7 @@ function play() {
   if (sc.scrollTop === 0 && app.settings.countdown > 0) {
     let n = app.settings.countdown;
     stage.phase = 'counting';
+    report(true);
     $('#end').hidden = true;
     $('#countdown').hidden = false;
     $('#countdown').textContent = n;
@@ -302,6 +312,12 @@ if (!Recognition) {
 
 const events = new EventSource('/api/events');
 events.addEventListener('state', () => { if (!$('#list').hidden) refresh(); else api('/api/queue').then((q) => { app.queue = q.queue; app.current = q.current; }); });
+// A script was edited on disk (e.g. from Cowork): refresh the open video only if its text changed and we are paused.
+events.addEventListener('rescan', async () => {
+  if (!inStage() || stage.phase !== 'paused' || stage.busy || !app.current) return;
+  const v = await api(`/api/video/${encodeURIComponent(app.current)}`).catch(() => null);
+  if (v && JSON.stringify(v.blocks) !== stage.blocks) showStage(app.current);
+});
 events.addEventListener('open', (e) => { app.current = JSON.parse(e.data).id; showStage(app.current); });
 events.onopen = () => { $('#offline').hidden = true; };
 events.onerror = () => { $('#offline').hidden = false; };
